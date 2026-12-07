@@ -1,5 +1,5 @@
 name: Bug Report
-description: 报告一个问题帮助改进黑小帅
+description: 报告一个问题帮助改进花生
 labels: [bug]
 body:
   - type: textarea

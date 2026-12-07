@@ -1,6 +1,6 @@
 <div align="center">
 
-# 黑小帅
+# 花生
 
 **仿小红书校园图文社区 · Cloudflare 全家桶 0 元托管**
 
@@ -88,7 +88,7 @@ kn/
 | V2 | 注册登录、资料编辑、笔记发布、互动、通知和图片/视频上传 | ✅ |
 | V3 | 管理后台、审核与举报处理、会话管理、站点公告 | ✅ |
 
-图片存储策略：**imgbed API 直传为主**（自建图库，域名 + API key + 每日保活就绪），外链粘贴兜底，Cloudflare R2 长期备选；切换仅改环境变量。
+图片存储策略：**imgbed API 直传为主**（自建图库，域名 + API key + 每日保活就绪），新上传的图片和视频默认存入 `/file/a/`（`wrangler.toml` 的 `IMG_UPLOAD_FOLDER` 可调整），外链粘贴兜底，Cloudflare R2 长期备选；切换仅改环境变量。
 
 ## 🤝 贡献与致谢
 
@@ -97,7 +97,7 @@ kn/
 
 ## 📄 许可证
 
-[MIT](LICENSE) © 2026 黑小帅 contributors
+[MIT](LICENSE) © 2026 花生 contributors
 
 ---
 

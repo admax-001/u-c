@@ -530,6 +530,7 @@ import { getPostDetail } from '@/api/posts.js'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { formatTime } from '@/utils/timeFormat'
 import { getThumbnailUrl, supportsThumbnail, getDefaultAvatar } from '@/utils/imageUtils.js'
+import { DEFAULT_IMAGE_PLACEHOLDER_URL } from '@/config/branding'
 import defaultAvatar from '@/assets/imgs/avatar.png'
 
 const router = useRouter()
@@ -876,7 +877,7 @@ const animationStyle = computed(() => {
 })
 
 const authorData = computed(() => {
-  // 使用黑小帅号进行用户跳转
+  // 使用花生号进行用户跳转
   const userId = props.item.author_account || props.item.user_id || props.item.originalData?.userId
   const followState = followStore.getUserFollowState(userId)
   return {
@@ -944,7 +945,7 @@ const imageList = computed(() => {
   if (props.item.image) {
     return [props.item.image]
   }
-  return [new URL('@/assets/imgs/未加载.png', import.meta.url).href]
+  return [DEFAULT_IMAGE_PLACEHOLDER_URL]
 })
 
 const hasMultipleImages = computed(() => imageList.value.length > 1)
@@ -1600,7 +1601,7 @@ const toggleCollect = async () => {
 
 const handleShare = async () => {
   try {
-    const shareUrl = `【${props.item.title}-${props.item.author}| 黑小帅 - 你的校园图文部落】${window.location.origin}/post?id=${props.item.id}`
+    const shareUrl = `【${props.item.title}-${props.item.author}| 花生 - 你的校园图文部落】${window.location.origin}/post?id=${props.item.id}`
 
     // 检查是否支持现代剪贴板API
     if (navigator.clipboard && navigator.clipboard.writeText) {

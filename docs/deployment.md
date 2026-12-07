@@ -1,6 +1,6 @@
 # 部署手册
 
-黑小帅支持四种部署姿势，任选其一，全部**0 元托管**（Cloudflare 免费额度）。
+花生支持四种部署姿势，任选其一，全部**0 元托管**（Cloudflare 免费额度）。
 
 ## 前置要求
 
@@ -113,6 +113,8 @@ cd frontend && npm run dev    # 仅前端 @5173（vite 代理 /api → 8787）
 ```
 
 首次 `wrangler dev` 会创建本地 D1；按需执行 `npm run db:schema:local`、`npm run db:seed:local` 初始化结构和示例数据。
+
+图片、视频上传使用 Cloudflare ImgBed。`wrangler.toml` 中的 `IMG_UPLOAD_FOLDER` 默认是 `a`，新文件会保存在图床 `/file/a/` 目录；已有上传文件不会移动。
 
 `schema.sql` 包含基础内容表与站点公告配置。部署脚本会继续执行版本迁移，包括个人兴趣标签迁移 `007-profile-interests.sql`；不要仅对已有数据库重复导入初始数据。
 

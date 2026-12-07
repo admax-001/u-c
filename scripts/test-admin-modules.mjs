@@ -65,7 +65,7 @@ async function main() {
   const users = await get('/api/admin/users?page=1&limit=5', A)
   check('2.1 用户列表分页', users.code === 200 && users.data.pagination.total >= 50, `total=${users.data?.pagination?.total}`)
   const userSearch = await get('/api/admin/users?page=1&limit=5&user_id=firstadmin', A)
-  check('2.2 用户搜索（黑小帅号）', userSearch.code === 200 && userSearch.data.data.length >= 1 && userSearch.data.data[0].user_id === 'firstadmin')
+  check('2.2 用户搜索（花生号）', userSearch.code === 200 && userSearch.data.data.length >= 1 && userSearch.data.data[0].user_id === 'firstadmin')
   const userSort = await get('/api/admin/users?page=1&limit=3&sortField=fans_count&sortOrder=desc', A)
   check('2.3 用户排序（粉丝降序）', userSort.code === 200 && Array.isArray(userSort.data.data))
   const personality = (await get('/api/admin/users?page=1&limit=100', A)).data.data.find(u => u.id === adminLogin.data.user.id)

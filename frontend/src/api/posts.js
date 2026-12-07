@@ -3,6 +3,7 @@ import request from './request.js'
 import apiConfig from '@/config/api.js'
 import { hasViewedPost, markPostAsViewed } from '@/utils/viewTracker.js'
 import { getDefaultAvatar } from '@/utils/imageUtils'
+import { DEFAULT_IMAGE_PLACEHOLDER_URL } from '@/config/branding'
 
 // 转换后端数据格式为前端瀑布流需要的格式
 function transformPostData(backendPost) {
@@ -16,7 +17,7 @@ function transformPostData(backendPost) {
 
   const transformedData = {
     id: backendPost.id,
-    image: (backendPost.images && backendPost.images[0]) || new URL('@/assets/imgs/未加载.png', import.meta.url).href,
+    image: (backendPost.images && backendPost.images[0]) || DEFAULT_IMAGE_PLACEHOLDER_URL,
     title: backendPost.title,
     content: backendPost.content,
     images: backendPost.images || [],

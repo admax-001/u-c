@@ -1,4 +1,4 @@
-// 黑小帅 V2 认证模块
+// 花生 V2 认证模块
 // - 密码：PBKDF2-SHA256（Web Crypto 原生，无依赖；格式 "pbkdf2$<iter>$<salt-b64>$<hash-b64>"）
 // - 令牌：JWT（hono/jwt 内置，payload 含 uid + jti）
 // - 会话：user_sessions 表落库，登出 / 全端登出可吊销

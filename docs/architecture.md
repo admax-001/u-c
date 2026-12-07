@@ -1,6 +1,6 @@
 # 架构说明
 
-黑小帅 V1 采用 **Cloudflare Workers 全家桶**托管：前端静态资产、API、数据库
+花生 V1 采用 **Cloudflare Workers 全家桶**托管：前端静态资产、API、数据库
 全部收敛到同一个 Worker 同域服务，无服务器、免证书、免运维，月成本 0 元。
 
 ## 总体拓扑
@@ -13,7 +13,7 @@
                           │
           ┌───────────────┴───────────────┐
           │      Cloudflare Worker        │
-          │      (xiaoshiliu-api)         │
+          │        (peanut-api)           │
           ├───────────────┬───────────────┤
           │ Static Assets │  Hono API     │
           │   [assets]    │  /api/*       │
@@ -23,7 +23,7 @@
                   │              │ binding: DB
                   │              ▼
                   │        D1 (SQLite)
-                  │        数据库 xiaoshiliu
+                  │        花生数据库
                   ▼
              图库域名（外链图片）
              浏览器直连加载，不占 Worker 流量

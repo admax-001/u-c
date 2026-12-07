@@ -1,5 +1,5 @@
 /**
- * 黑小帅校园图文社区 - Vite配置文件
+ * 花生校园图文社区 - Vite配置文件
  * 
  * @author ZTMYO
  * @github https://github.com/ZTMYO

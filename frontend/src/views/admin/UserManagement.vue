@@ -58,7 +58,7 @@ const currentBanInfo = ref(null)
 
 const columns = [
   { key: 'id', label: 'ID', sortable: true },
-  { key: 'user_id', label: '黑小帅号', type: 'user-link', sortable: false, maxLength: 15 },
+  { key: 'user_id', label: '花生号', type: 'user-link', sortable: false, maxLength: 15 },
   { key: 'nickname', label: '用户昵称', sortable: false },
   { key: 'avatar', label: '头像', type: 'image', sortable: false },
   { key: 'bio', label: '简介', type: 'content', sortable: false },
@@ -114,7 +114,7 @@ const banFormFields = [
 
 // 通用用户表单字段
 const userFormFields = [
-  { key: 'user_id', label: '黑小帅号', type: 'text', required: true, placeholder: '请输入黑小帅号', maxlength: 15 },
+  { key: 'user_id', label: '花生号', type: 'text', required: true, placeholder: '请输入花生号', maxlength: 15 },
   { key: 'nickname', label: '昵称', type: 'text', required: true, placeholder: '请输入昵称', maxlength: 10 },
   { key: 'avatar', label: '头像', type: 'avatar-upload', placeholder: '上传头像' },
   { key: 'avatar', label: '头像URL', type: 'text', placeholder: '请输入头像URL或使用上方上传功能' },
@@ -184,7 +184,7 @@ const userFormFields = [
 ]
 
 const createFormFields = [
-  { key: 'user_id', label: '黑小帅号', type: 'text', required: true, placeholder: '3-15位字母、数字或下划线', maxlength: 15 },
+  { key: 'user_id', label: '花生号', type: 'text', required: true, placeholder: '3-15位字母、数字或下划线', maxlength: 15 },
   { key: 'nickname', label: '昵称', type: 'text', required: true, placeholder: '请输入昵称', maxlength: 30 },
   { key: 'password', label: '初始密码', type: 'password', required: true, placeholder: '8-64位，至少包含字母和数字', maxlength: 64 },
   { key: 'avatar', label: '头像URL', type: 'text', placeholder: '请输入头像URL' },
@@ -368,7 +368,7 @@ const handleBanSubmit = async (formData) => {
 const formFields = userFormFields
 
 const searchFields = [
-  { key: 'user_id', label: '黑小帅号', placeholder: '搜索黑小帅号' },
+  { key: 'user_id', label: '花生号', placeholder: '搜索花生号' },
   { key: 'nickname', label: '昵称', placeholder: '搜索昵称' },
   { key: 'location', label: '属地', placeholder: '搜索属地' },
   {

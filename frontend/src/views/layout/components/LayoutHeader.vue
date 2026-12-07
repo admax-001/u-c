@@ -6,13 +6,14 @@ import DropdownMenu from '@/components/menu/DropdownMenu.vue'
 import CommonMenu from '@/components/menu/CommonMenu.vue'
 import SearchDropdown from './SearchDropdown.vue'
 import { useSearchHistoryStore } from '@/stores/searchHistory'
+import { BRAND_LOGO_URL } from '@/config/branding'
 import router from '@/router'
 
 const route = useRoute()
 const searchHistoryStore = useSearchHistoryStore()
 
 // 静态资源URL
-const logoUrl = new URL('@/assets/imgs/黑小帅.png', import.meta.url).href
+const logoUrl = BRAND_LOGO_URL
 
 const isLargeScreen = ref(window.innerWidth > 695)
 const showSidebar = ref(window.innerWidth > 960)
@@ -194,12 +195,13 @@ onUnmounted(() => {
         <div class="header-container">
             <template v-if="displaySearch">
                 <div v-if="isLargeScreen" class="logo" @click="router.push('/')">
-                    <img :src="logoUrl" alt="黑小帅" />
+                    <img :src="logoUrl" alt="" />
+                    <span>花生</span>
                 </div>
                 <div class="search-row" :class="{ 'large-screen': isLargeScreen, 'small-screen': !isLargeScreen }">
                     <div class="search-bar-container">
                         <div class="search-bar">
-                            <input v-model="searchText" type="text" placeholder="搜索黑小帅" @keydown="handleKeyDown"
+                            <input v-model="searchText" type="text" placeholder="搜索花生" @keydown="handleKeyDown"
                                 @focus="handleSearchFocus" @blur="handleSearchBlur" />
                             <div class="input-controls">
                                 <div class="clear-btn" @click="clearInput"
@@ -234,7 +236,8 @@ onUnmounted(() => {
 
             <template v-else>
                 <div class="logo" @click="router.push('/')">
-                    <img :src="logoUrl" alt="黑小帅" />
+                    <img :src="logoUrl" alt="" />
+                    <span>花生</span>
                 </div>
                 <div class="header-right">
                     <div @click="openSearch" class="circle-btn">
@@ -282,8 +285,10 @@ header {
 }
 
 .logo {
-    width: 68.32px;
+    width: auto;
     height: 32px;
+    padding: 0 10px;
+    gap: 6px;
     color: var(--button-text-color);
     background: var(--primary-color);
     border-radius: 999px;
@@ -292,9 +297,10 @@ header {
     justify-content: center;
 }
 
-img {
-    width: 68.32px;
-    height: 32px;
+.logo > img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
 }
 
 .header-right {

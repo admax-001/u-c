@@ -75,7 +75,7 @@
 <script setup>
 import { computed } from 'vue'
 import SvgIcon from './SvgIcon.vue'
-import defaultPlaceholder from '@/assets/imgs/未加载.png'
+import { DEFAULT_IMAGE_PLACEHOLDER_URL as defaultPlaceholder } from '@/config/branding'
 import { hydrateStickers } from '@/utils/inlineSticker'
 
 // Props定义

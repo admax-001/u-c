@@ -13,10 +13,10 @@
     <!-- 桌面端：左侧品牌区 -->
     <aside class="login-brand">
       <div class="logo" @click="goHome" title="返回主站">
-        <img :src="logoUrl" alt="黑小帅" />
+        <img :src="logoUrl" alt="花生" />
       </div>
       <div class="brand-inner">
-        <h1 class="brand-title">黑小帅 · 后台管理系统</h1>
+        <h1 class="brand-title">花生 · 后台管理系统</h1>
         <p class="brand-slogan">让你的创作、分享与交流简单、清晰、高效</p>
       </div>
     </aside>
@@ -84,7 +84,7 @@
       </div>
 
       <div class="mobile-header">
-        <h1 class="ml-title">黑小帅</h1>
+        <h1 class="ml-title">花生</h1>
         <p class="ml-subtitle">后台管理系统</p>
       </div>
 
@@ -120,7 +120,7 @@
       </form>
     </div>
 
-    <footer class="page-footer">XIAOSHILIU · UGC COMMUNITY ADMIN CONSOLE</footer>
+    <footer class="page-footer">花生 · 内容社区管理后台</footer>
   </div>
 </template>
 
@@ -128,6 +128,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAdminStore } from '@/stores/admin'
+import { BRAND_LOGO_URL } from '@/config/branding'
 
 // Router
 const router = useRouter()
@@ -135,7 +136,7 @@ const router = useRouter()
 // Store
 const adminStore = useAdminStore()
 
-const logoUrl = new URL('@/assets/imgs/黑小帅.png', import.meta.url).href
+const logoUrl = BRAND_LOGO_URL
 
 // 后台在独立窗口打开，主站以新标签页返回，避免丢失登录页上下文
 const goHome = () => window.open('/', '_blank', 'noopener')
@@ -450,8 +451,9 @@ const handleSubmit = async () => {
 }
 
 .logo img {
-  width: 68.32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 /* ===== 桌面端表单区 ===== */

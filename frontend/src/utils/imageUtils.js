@@ -1,3 +1,5 @@
+import { DEFAULT_IMAGE_PLACEHOLDER_URL } from '@/config/branding'
+
 /**
  * 图片处理工具函数
  * 提供图片 URL 处理、格式化等功能
@@ -129,7 +131,7 @@ export function getImageDimensions(imageData, maxWidth = null, maxHeight = null)
  * @returns {string} 备用图片 URL
  */
 export function generateFallbackImageUrl(width = 400, height = 300, text = '图片', bgColor = 'CCCCCC') {
-  return new URL('@/assets/imgs/未加载.png', import.meta.url).href
+  return DEFAULT_IMAGE_PLACEHOLDER_URL
 }
 
 // 支持 URL 参数缩放的服务域名，绑定自定义域名或 CDN 后可通过 VITE_OSS_IMAGE_HOSTS 追加
@@ -191,7 +193,7 @@ const DEFAULT_AVATAR_FALLBACK = new URL('@/assets/imgs/avatar.png', import.meta.
 
 /**
  * 获取默认头像：同一 userKey 始终返回同一张默认头像
- * @param {string|number} userKey - 用户唯一标识（黑小帅号等）
+ * @param {string|number} userKey - 用户唯一标识（花生号等）
  * @returns {string} 默认头像 URL
  */
 export function getDefaultAvatar(userKey) {

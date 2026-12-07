@@ -3,7 +3,7 @@ import { vUserHover } from './userHover'
 import { vClickOutside } from './clickOutside'
 import vEscapeKey from './escapeKey'
 import defaultAvatar from '@/assets/imgs/avatar.png'
-import defaultPlaceholder from '@/assets/imgs/未加载.png'
+import { DEFAULT_IMAGE_PLACEHOLDER_URL as defaultPlaceholder } from '@/config/branding'
 
 // 图片失败重试策略：最多重试 3 次，间隔按 1.5s 指数退避
 const MAX_RETRY_COUNT = 3

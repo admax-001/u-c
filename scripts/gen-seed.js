@@ -81,7 +81,7 @@ const ts = (daysAgo, hh = 12, mm = 0) => {
 }
 
 const lines = []
-lines.push('-- 黑小帅 V1 种子数据（自动生成，勿手改）')
+lines.push('-- 花生 V1 种子数据（自动生成，勿手改）')
 lines.push('-- 生成时间: ' + new Date().toISOString())
 // 注意：Cloudflare D1 不支持 BEGIN TRANSACTION / SAVEPOINT / PRAGMA，
 // wrangler d1 execute --file 本身就是原子导入（失败自动回滚），无需显式事务包裹

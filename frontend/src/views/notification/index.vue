@@ -26,7 +26,7 @@ import { formatTime } from '@/utils/timeFormat'
 import { sanitizeContent } from '@/utils/contentSecurity'
 import { getDefaultAvatar } from '@/utils/imageUtils'
 import avatarPlaceholder from '@/assets/imgs/avatar.png'
-import imagePlaceholder from '@/assets/imgs/未加载.png'
+import { DEFAULT_IMAGE_PLACEHOLDER_URL as imagePlaceholder } from '@/config/branding'
 
 
 // Store实例
@@ -221,7 +221,7 @@ async function loadLikesData(isLoadMore = false) {
     // 转换后端数据格式为前端期望的格式
     const transformedData = (response.data?.notifications || []).map(item => ({
       notificationId: item.id, // 通知ID，用于标记已读
-      id: item.from_user_id, // 使用from_user_id字段（黑小帅号）用于导航
+      id: item.from_user_id, // 使用from_user_id字段（花生号）用于导航
       autoId: item.from_user_auto_id, // 自增ID，用于API调用
       username: item.from_nickname || '未知用户',
       avatar: item.from_avatar || getDefaultAvatar(item.from_user_id),
@@ -337,7 +337,7 @@ async function loadFollowsData(isLoadMore = false) {
 
       return {
         notificationId: item.id, // 通知ID，用于标记已读
-        id: item.from_user_id, // 使用from_user_id字段（黑小帅号）用于导航
+        id: item.from_user_id, // 使用from_user_id字段（花生号）用于导航
         from_user_id: item.from_user_id, // 添加from_user_id字段供FollowButton使用
         autoId: item.from_user_auto_id, // 自增ID，用于API调用
         username: item.from_nickname || '未知用户',
@@ -407,7 +407,7 @@ async function loadCollectionsData(isLoadMore = false) {
     // 转换后端数据格式为前端期望的格式
     const transformedData = (response.data?.notifications || []).map(item => ({
       notificationId: item.id, // 通知ID，用于标记已读
-      id: item.from_user_id, // 使用from_user_id字段（黑小帅号）用于导航
+      id: item.from_user_id, // 使用from_user_id字段（花生号）用于导航
       autoId: item.from_user_auto_id, // 自增ID，用于API调用
       username: item.from_nickname || '未知用户',
       avatar: item.from_avatar || getDefaultAvatar(item.from_user_id),
@@ -748,7 +748,7 @@ const getUserHoverConfig = (userId) => {
         console.error('获取用户笔记封面失败:', error)
       }
 
-      // 获取最新的关注状态 - 使用黑小帅号来获取关注状态
+      // 获取最新的关注状态 - 使用花生号来获取关注状态
       let followStatus = { followed: false, isMutual: false, buttonType: 'follow' }
       try {
         const followResponse = await followStore.fetchFollowStatus(userId)

@@ -1,12 +1,12 @@
 # 贡献指南
 
-感谢关注黑小帅！欢迎以任意方式参与贡献。
+感谢关注花生！欢迎以任意方式参与贡献。
 
 ## 快速上手
 
 ```bash
-git clone https://github.com/your-name/xsl-cloudflare.git
-cd xsl-cloudflare
+git clone https://github.com/uyaoqi/u-c.git
+cd u-c
 
 npm install          # 安装 API 依赖
 npx wrangler login   # 浏览器授权登录一次

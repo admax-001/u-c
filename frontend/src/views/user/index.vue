@@ -327,7 +327,7 @@ function handleCollect(data) {
             <VerifiedBadge v-if="userStore.userInfo?.verified" :verified="userStore.userInfo.verified" size="large"/>
           </div>
           <div class="user-content">
-            <div class="user-id text-ellipsis">黑小帅号：{{ userStore.userInfo?.user_id || '' }}</div>
+            <div class="user-id text-ellipsis">花生号：{{ userStore.userInfo?.user_id || '' }}</div>
             <div class="user-IP text-ellipsis">IP属地：{{ userStore.userInfo?.location || '未知' }}</div>
           </div>
         </div>

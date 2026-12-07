@@ -8,6 +8,7 @@ import DropdownItem from '@/components/menu/DropdownItem.vue'
 import SiteSearchModal from '@/components/modals/SiteSearchModal.vue'
 import { useThemeStore } from '@/stores/theme'
 import { useSiteLang, DOC_LANGS } from '@/composables/useSiteLang'
+import { BRAND_LOGO_URL } from '@/config/branding'
 
 defineProps({
   // 传入滚动百分比时在 header 底部显示阅读进度条
@@ -27,7 +28,7 @@ const router = useRouter()
 const themeStore = useThemeStore()
 const { lang, setLang } = useSiteLang()
 
-const logoUrl = new URL('@/assets/imgs/黑小帅.png', import.meta.url).href
+const logoUrl = BRAND_LOGO_URL
 
 const LANG_SHORT = { zh: '中', en: 'EN', 'zh-Hant': '繁' }
 
@@ -65,7 +66,8 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
   <header class="site-header" :class="{ transparent }">
     <div class="site-header-inner">
       <div class="logo" @click="router.push('/')">
-        <img :src="logoUrl" alt="黑小帅" />
+        <img :src="logoUrl" alt="" />
+        <span>花生</span>
       </div>
       <button v-if="!isDownloadPage" type="button" class="site-search-btn" @click="showSearchModal = true">
         <div class="site-search-btn-left">
@@ -147,8 +149,10 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .logo {
-  width: 68.32px;
+  width: auto;
   height: 32px;
+  padding: 0 10px;
+  gap: 6px;
   color: var(--button-text-color);
   background: var(--primary-color);
   border-radius: 999px;
@@ -159,8 +163,9 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown))
 }
 
 .logo img {
-  width: 68.32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .site-nav {

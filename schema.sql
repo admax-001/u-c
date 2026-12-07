@@ -1,4 +1,4 @@
--- 黑小帅基础数据模型（D1 / SQLite）
+-- 花生基础数据模型（D1 / SQLite）
 -- 7 张基础表：categories / tags / users / posts / post_images / post_tags / comments
 -- 站点公告配置表：site_announcements
 -- V2/V3 扩展表（likes/collections/follows/notifications/drafts/admins/reports/bans/stats）

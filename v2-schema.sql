@@ -1,5 +1,5 @@
--- 黑小帅 V2 互动侧数据模型（D1 / SQLite，全部幂等 CREATE IF NOT EXISTS）
--- 从原版小石榴 18 表 MySQL schema 移植适配：关注 / 点赞 / 收藏 / 通知 / 会话
+-- 花生 V2 互动侧数据模型（D1 / SQLite，全部幂等 CREATE IF NOT EXISTS）
+-- 互动表：关注 / 点赞 / 收藏 / 通知 / 会话
 
 -- ---- 关注关系 ----
 CREATE TABLE IF NOT EXISTS follows (

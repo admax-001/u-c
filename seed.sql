@@ -1,4 +1,4 @@
--- 黑小帅 V1 种子数据（自动生成，勿手改）
+-- 花生 V1 种子数据（自动生成，勿手改）
 -- 生成时间: 2026-11-23T19:40:09.310Z
 DELETE FROM comments; DELETE FROM post_tags; DELETE FROM post_images; DELETE FROM likes; DELETE FROM collections; DELETE FROM follows; DELETE FROM notifications; DELETE FROM posts; DELETE FROM tags; DELETE FROM categories; DELETE FROM user_sessions; DELETE FROM user_ban; DELETE FROM reports; DELETE FROM audit; DELETE FROM users;
 DELETE FROM sqlite_sequence WHERE name IN ('categories','tags','users','posts','post_images','comments');

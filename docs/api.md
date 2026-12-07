@@ -207,7 +207,7 @@ GET /
 | POST / DELETE | `/api/users/:id/follow` | 关注 / 取消关注 |
 | POST | `/api/comments` | 发表评论 |
 | GET | `/api/notifications` | 查询通知 |
-| POST / PUT | `/api/upload/image`、`/api/upload/video` | 上传图片或视频 |
+| POST / PUT | `/api/upload/image`、`/api/upload/video` | 上传图片或视频；默认存入图床 `/file/a/` |
 
 ## 站点公告
 

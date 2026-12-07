@@ -8,7 +8,7 @@
             <div class="logo-icon">
               <img :src="logoUrl" alt="logo">
             </div>
-            <h2 class="logo-text">黑小帅管理后台</h2>
+            <h2 class="logo-text">花生管理后台</h2>
           </div>
         </div>
         <nav class="sidebar-nav">
@@ -137,6 +137,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import DropdownItem from '@/components/menu/DropdownItem.vue'
 import DropdownMenu from '@/components/menu/DropdownMenu.vue'
 import { apiConfig } from '@/config/api'
+import { BRAND_LOGO_URL } from '@/config/branding'
 import { useAdminStore } from '@/stores/admin'
 import { useThemeStore } from '@/stores/theme'
 import { useConfirm } from './composables/useConfirm'
@@ -149,7 +150,7 @@ const themeStore = useThemeStore()
 const { confirmState, handleConfirm, handleCancel, confirmLogout } = useConfirm()
 const { lock, unlock } = useScrollLock()
 
-const logoUrl = new URL('@/assets/imgs/黑小帅.png', import.meta.url).href
+const logoUrl = BRAND_LOGO_URL
 
 const indicatorPosition = computed(() => {
   const index = themeStore.themeOptions.findIndex(option => option.value === themeStore.currentTheme)

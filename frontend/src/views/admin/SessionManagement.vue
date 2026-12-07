@@ -9,7 +9,7 @@ import CrudTable from '@/views/admin/components/CrudTable.vue'
 const columns = [
   { key: 'id', label: 'ID', sortable: true },
   { key: 'user_pk', label: '用户ID', sortable: false },
-  { key: 'user_display_id', label: '用户黑小帅号', type: 'user-link', sortable: false },
+  { key: 'user_display_id', label: '用户花生号', type: 'user-link', sortable: false },
   { key: 'is_active', label: '活跃状态', type: 'boolean' },
   { key: 'expires_at', label: '过期时间', type: 'date', sortable: true },
   { key: 'created_at', label: '创建时间', type: 'date', sortable: true }
@@ -18,7 +18,7 @@ const columns = [
 const formFields = []
 
 const searchFields = [
-  { key: 'user_display_id', label: '黑小帅号', placeholder: '搜索用户黑小帅号' },
+  { key: 'user_display_id', label: '花生号', placeholder: '搜索用户花生号' },
   {
     key: 'is_active',
     label: '活跃状态',

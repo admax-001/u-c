@@ -31,13 +31,13 @@ const columns = [
 ]
 
 const formFields = [
-  { key: 'user_id', label: '接收者账号或用户ID', type: 'text', required: true, placeholder: '输入黑小帅号或用户ID' },
+  { key: 'user_id', label: '接收者账号或用户ID', type: 'text', required: true, placeholder: '输入花生号或用户ID' },
   { key: 'title', label: '标题', type: 'text', required: true, placeholder: '请输入通知标题' },
   { key: 'content', label: '通知内容', type: 'textarea', placeholder: '请输入通知内容', maxLength: 500 }
 ]
 
 const searchFields = [
-  { key: 'user_display_id', label: '接收者黑小帅号', placeholder: '搜索接收者黑小帅号' },
+  { key: 'user_display_id', label: '接收者花生号', placeholder: '搜索接收者花生号' },
   {
     key: 'type',
     label: '通知类型',

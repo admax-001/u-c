@@ -1,4 +1,4 @@
-// 黑小帅 V3 管理侧 —— /api/admin/*（Hono 子应用，挂载于 src/index.js）
+// 花生 V3 管理侧 —— /api/admin/*（Hono 子应用，挂载于 src/index.js）
 // 鉴权：管理员中间件完整独立（解析 token → 会话 → 封禁 → is_admin 四层校验）
 // 契约：对齐前端 CrudTable（{data, pagination} 响应 / RESTful CRUD / 批量删除 / 搜索排序分页）
 import { Hono } from 'hono'
@@ -197,14 +197,14 @@ admin.post('/users', async (c) => {
   const userId = String(b.user_id || '').trim()
   const nickname = String(b.nickname || '').trim()
   const password = b.password
-  if (!/^[A-Za-z0-9_]{3,15}$/.test(userId)) return fail(400, '黑小帅号需 3-15 位字母、数字或下划线', 400)
+  if (!/^[A-Za-z0-9_]{3,15}$/.test(userId)) return fail(400, '花生号需 3-15 位字母、数字或下划线', 400)
   if (!nickname || nickname.length > 30) return fail(400, '昵称需 1-30 个字符', 400)
   if (typeof password !== 'string' || password.length < 8 || password.length > 64 ||
     !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
     return fail(400, '密码需为 8-64 位且至少包含字母和数字', 400)
   }
   const dup = await c.env.DB.prepare('SELECT 1 FROM users WHERE user_id = ?').bind(String(b.user_id)).first()
-  if (dup) return fail(409, '该黑小帅号已存在', 409)
+  if (dup) return fail(409, '该花生号已存在', 409)
   const interests = b.interests ?? []
   if (!Array.isArray(interests) || interests.length > 5 ||
     interests.some(item => typeof item !== 'string' || item.trim().length > 8)) {
