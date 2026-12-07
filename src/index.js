@@ -1306,6 +1306,18 @@ app.get('/', (c) => c.json(ok({
   image_note: '图片为外链模式，直连图库域名加载'
 }, '黑小帅 API 服务运行中')))
 
+// ---------- 站点公告（公开读取；编辑接口位于管理员 API）----------
+app.get('/api/system/announcement', async (c) => {
+  const row = await c.env.DB.prepare(
+    'SELECT content, is_active, updated_at FROM site_announcements WHERE id = 1'
+  ).first()
+  return c.json(ok(row && row.is_active === 1 && row.content ? {
+    content: row.content,
+    is_active: true,
+    updated_at: row.updated_at
+  } : null))
+})
+
 // ============================================================
 // V3 管理侧（/api/admin/*，鉴权：唯一管理员）
 // ============================================================

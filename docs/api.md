@@ -197,4 +197,21 @@ GET /
 | POST | `/api/auth/login`、`/register`、`/logout`、`/admin/login` | 登录体系（JWT） |
 | POST | `/api/upload/image` | 图片上传（imgbed API 直传） |
 
-> AI生成
+## 站点公告
+
+公开读取当前启用的公告；管理员可通过后台公告管理页编辑内容和启用状态。
+
+```
+GET /api/system/announcement
+GET /api/admin/site-announcement
+PUT /api/admin/site-announcement
+```
+
+`GET /api/system/announcement` 无公告时返回 `data: null`。管理接口要求管理员 JWT。
+更新请求体示例：
+
+```json
+{ "content": "小站运行中，欢迎参观 可以加友链", "is_active": true }
+```
+
+公告最多 300 个字符；启用时内容不能为空。

@@ -294,7 +294,8 @@ const menuItems = [
   { path: '/admin/sessions', title: '用户会话管理', icon: 'setting' },
   { path: '/admin/admin-sessions', title: '管理员会话管理', icon: 'setting' },
   { path: '/admin/audit', title: '认证管理', icon: 'verified' },
-  { path: '/admin/admins', title: '管理员管理', icon: 'admin' }
+  { path: '/admin/admins', title: '管理员管理', icon: 'admin' },
+  { path: '/admin/site-announcement', title: '站点公告', icon: 'notification' }
 ]
 
 // 当前页面标题
@@ -322,7 +323,8 @@ const currentPageDescription = computed(() => {
     '/admin/sessions': '管理用户登录会话',
     '/admin/admin-sessions': '管理管理员登录会话',
     '/admin/audit': '管理用户认证申请和审核',
-    '/admin/admins': '管理系统管理员账号'
+    '/admin/admins': '管理系统管理员账号',
+    '/admin/site-announcement': '编辑主站公告栏内容和显示状态'
   }
   return descriptions[route.path]
 })

@@ -17,10 +17,10 @@ request.interceptors.request.use(
     const isInAdminPage = window.location.pathname.startsWith('/admin')
 
     if (isAdminRequest || isInAdminPage) {
-      // admin相关请求或在admin页面时使用admin token
-      const adminToken = localStorage.getItem('admin_token')
-      if (adminToken) {
-        config.headers.Authorization = `Bearer ${adminToken}`
+      // Admin APIs accept the same user JWT but enforce is_admin on the server.
+      const token = localStorage.getItem('admin_token') || localStorage.getItem('token')
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`
       }
     } else {
       // 普通用户请求使用普通token

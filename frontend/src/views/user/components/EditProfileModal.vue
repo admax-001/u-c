@@ -145,6 +145,8 @@
       </div>
       <div class="modal-footer">
         <div class="form-actions">
+          <button type="button" @click="resetProfile" class="btn btn-outline"
+            title="清空简介和个性资料、恢复默认头像，昵称保留">一键重置</button>
           <button type="button" @click="handleClose" class="btn btn-outline">取消</button>
           <button type="submit" @click="handleSave" class="btn btn-primary" :disabled="saving">
             {{ saving ? '保存中...' : '保存' }}
@@ -483,6 +485,21 @@ watch(() => props.visible, (newValue) => {
     unlock()
   }
 })
+
+const resetProfile = () => {
+  form.avatar = getDefaultAvatar(props.userInfo.user_id || userStore.userInfo?.user_id)
+  form.nickname = props.userInfo.nickname || ''
+  form.bio = ''
+  form.gender = ''
+  form.zodiac_sign = ''
+  form.mbti = ''
+  form.education = ''
+  form.major = ''
+  form.interests = []
+  form.avatarBlob = null
+  newInterest.value = ''
+  avatarError.value = ''
+}
 
 // 监听裁剪模态框显示状态
 watch(showCropModal, (newValue) => {

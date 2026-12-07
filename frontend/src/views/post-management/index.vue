@@ -48,6 +48,7 @@
           :post="post"
           @edit="editPost"
           @delete="confirmDelete"
+          @unpublish="confirmUnpublish"
           @view="handleViewPost"
         />
       </div>
@@ -81,6 +82,11 @@
     <ConfirmModal :visible="showDeleteModal" title="删除笔记" :message="`确定要删除笔记《${selectedPost?.title}》吗？此操作不可撤销。`"
       type="warning" confirm-text="删除" cancel-text="取消" @confirm="handleDelete" @cancel="showDeleteModal = false"
       @update:visible="showDeleteModal = $event" />
+
+    <ConfirmModal :visible="showUnpublishModal" title="转为未发布"
+      :message="`确定将笔记《${selectedPost?.title}》转为未发布吗？转为未发布后，其他用户将无法查看。`"
+      type="warning" confirm-text="确认转为未发布" cancel-text="取消" @confirm="handleUnpublish"
+      @cancel="showUnpublishModal = false" @update:visible="showUnpublishModal = $event" />
 
 
     <MessageToast v-if="showToast" :message="toastMessage" :type="toastType" @close="handleToastClose" />
@@ -118,6 +124,7 @@ const categories = ref([])
 // 模态框状态
 const showEditModal = ref(false)
 const showDeleteModal = ref(false)
+const showUnpublishModal = ref(false)
 const selectedPost = ref(null)
 
 // DetailCard 相关状态
@@ -232,6 +239,29 @@ const editPost = (post) => {
 const confirmDelete = (post) => {
   selectedPost.value = post
   showDeleteModal.value = true
+}
+
+const confirmUnpublish = (post) => {
+  selectedPost.value = post
+  showUnpublishModal.value = true
+}
+
+const handleUnpublish = async () => {
+  if (!selectedPost.value) return
+
+  try {
+    const response = await updatePost(selectedPost.value.id, { status: 1 })
+    if (response.success) {
+      showUnpublishModal.value = false
+      showMessage('笔记已转为未发布，并移入草稿箱', 'success')
+      loadPosts()
+    } else {
+      showMessage(response.message || '转为未发布失败', 'error')
+    }
+  } catch (error) {
+    console.error('转为未发布失败:', error)
+    showMessage('转为未发布失败，请重试', 'error')
+  }
 }
 
 // 处理删除

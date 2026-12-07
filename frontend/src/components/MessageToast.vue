@@ -1,7 +1,8 @@
 <template>
   <Teleport to="body">
     <Transition name="toast" appear>
-      <div v-if="visible" class="message-toast">
+      <div v-if="visible" class="message-toast" :class="`message-toast--${type}`"
+        :role="type === 'error' ? 'alert' : 'status'" aria-live="polite" aria-atomic="true">
         <div class="toast-content">
           {{ message }}
         </div>
@@ -63,6 +64,22 @@ onMounted(() => {
   font-size: 14px;
   font-weight: bold;
   white-space: nowrap;
+}
+
+.message-toast--success .toast-content {
+  background: var(--success-color, #2e7d32);
+}
+
+.message-toast--error .toast-content {
+  background: var(--error-color, #c62828);
+}
+
+.message-toast--warning .toast-content {
+  background: var(--warning-color, #ed8b00);
+}
+
+.message-toast--info .toast-content {
+  background: var(--info-color, #1565c0);
 }
 
 

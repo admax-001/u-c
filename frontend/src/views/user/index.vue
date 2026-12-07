@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useScroll, useWindowSize } from '@vueuse/core'
 import { useNavigationStore } from '@/stores/navigation'
 import { useUserStore } from '@/stores/user'
+import { useAuthStore } from '@/stores/auth'
 import WaterfallFlow from '@/components/WaterfallFlow.vue'
 import SvgIcon from '@/components/SvgIcon.vue'
 import { eventBus, EVENT_TYPES } from '@/utils/eventBus.js'
@@ -19,6 +20,7 @@ import { getDefaultAvatar } from '@/utils/imageUtils'
 const router = useRouter()
 const navigationStore = useNavigationStore()
 const userStore = useUserStore()
+const authStore = useAuthStore()
 
 const defaultAvatar = new URL('@/assets/imgs/avatar.png', import.meta.url).href
 
@@ -42,6 +44,10 @@ const currentImageUrl = ref('')
 // 打开编辑资料模态框
 const openEditProfileModal = () => {
   showEditProfileModal.value = true
+}
+
+const openLoginModal = () => {
+  authStore.openLoginModal()
 }
 
 // 关闭编辑资料模态框
@@ -357,7 +363,7 @@ function handleCollect(data) {
     <div class="login-prompt" v-else>
       <div class="prompt-content">
         <SvgIcon name="user" width="48" height="48" class="prompt-icon" />
-        <h3>请先登录</h3>
+        <h3><button type="button" class="login-prompt-link" @click="openLoginModal">请先登录</button></h3>
         <p>登录后即可查看个人信息和管理内容</p>
       </div>
     </div>
@@ -669,6 +675,19 @@ function handleCollect(data) {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 8px 0;
+}
+
+.login-prompt-link {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-prompt-link:hover {
+  color: var(--primary-color);
 }
 
 .prompt-content p {

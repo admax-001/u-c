@@ -1276,7 +1276,7 @@ watch(isLoggedIn, async (newValue, oldValue) => {
       <div class="login-prompt" v-if="!isLoggedIn">
         <div class="prompt-content">
           <SvgIcon name="notification" width="48" height="48" class="prompt-icon" />
-          <h3>请先登录</h3>
+          <h3><button type="button" class="login-prompt-link" @click="openLoginModal">请先登录</button></h3>
           <p>登录后即可查看评论、点赞和关注通知</p>
         </div>
       </div>
@@ -1660,6 +1660,19 @@ watch(isLoggedIn, async (newValue, oldValue) => {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 8px 0;
+}
+
+.login-prompt-link {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-prompt-link:hover {
+  color: var(--primary-color);
 }
 
 .prompt-content p {

@@ -3,7 +3,8 @@
     <Sidebar v-if="showSidebar" />
     <div class="main-content" :class="{ 'with-sidebar': showSidebar }">
       <LayoutHeader />
-      <div class="content-wrapper">
+      <AnnouncementBar :with-sidebar="showSidebar" @visibility-change="showAnnouncement = $event" />
+      <div class="content-wrapper" :class="{ 'has-announcement': showAnnouncement }">
         <router-view />
       </div>
       <LayoutFooter v-if="!showSidebar" />
@@ -16,8 +17,10 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import Sidebar from './components/Sidebar.vue'
 import LayoutHeader from './components/LayoutHeader.vue'
 import LayoutFooter from './components/LayoutFooter.vue'
+import AnnouncementBar from '@/components/AnnouncementBar.vue'
 
 const showSidebar = ref(window.innerWidth > 960)
+const showAnnouncement = ref(false)
 const handleResize = () => {
   showSidebar.value = window.innerWidth > 960
 }
@@ -74,6 +77,10 @@ onUnmounted(() => {
   justify-content: flex-start;
   background-color: var(--bg-color-primary);
   transition: background-color 0.2s ease;
+}
+
+.content-wrapper.has-announcement {
+  padding-top: 36px;
 }
 
 @media (max-width: 960px) {

@@ -1,7 +1,8 @@
--- 黑小帅 V1 阅读侧数据模型（D1 / SQLite）
--- 7 张表：categories / tags / users / posts / post_images / post_tags / comments
+-- 黑小帅基础数据模型（D1 / SQLite）
+-- 7 张基础表：categories / tags / users / posts / post_images / post_tags / comments
+-- 站点公告配置表：site_announcements
 -- V2/V3 扩展表（likes/collections/follows/notifications/drafts/admins/reports/bans/stats）
--- 在 v2-schema.sql / v3-schema.sql 分期追加，不在本期创建。
+-- 在 v2-schema.sql / v3-schema.sql 分期追加。
 
 CREATE TABLE IF NOT EXISTS categories (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,3 +69,13 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
+
+CREATE TABLE IF NOT EXISTS site_announcements (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  content    TEXT NOT NULL DEFAULT '',
+  is_active  INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_by INTEGER REFERENCES users(id)
+);
+INSERT OR IGNORE INTO site_announcements (id, content, is_active)
+VALUES (1, '小站运行中，欢迎参观 可以加友链', 1);

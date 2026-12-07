@@ -28,6 +28,11 @@
           <SvgIcon name="edit" width="16" height="16" />
           编辑
         </button>
+        <button v-if="post.status !== undefined && Number(post.status) === 0" class="action-btn unpublish-btn"
+          @click="handleUnpublish">
+          <SvgIcon name="draft" width="16" height="16" />
+          转为未发布
+        </button>
         <button class="action-btn delete-btn" @click="handleDelete">
           <SvgIcon name="delete" width="16" height="16" />
           删除
@@ -83,7 +88,7 @@ const props = defineProps({
 })
 
 // 事件定义
-const emit = defineEmits(['edit', 'delete', 'view'])
+const emit = defineEmits(['edit', 'delete', 'unpublish', 'view'])
 
 // 获取分类名称
 const getCategoryName = (category) => {
@@ -144,8 +149,9 @@ const formatDate = (dateString) => {
 // 处理图片加载错误
 const handleImageError = (event) => {
   const img = event.target
-  // 直接替换为未加载图片
-  img.src = defaultPlaceholder
+  if (img.src !== defaultPlaceholder) {
+    img.src = defaultPlaceholder
+  }
   img.style.display = 'block'
 }
 
@@ -157,6 +163,10 @@ const handleEdit = () => {
 // 处理删除事件
 const handleDelete = () => {
   emit('delete', props.post)
+}
+
+const handleUnpublish = () => {
+  emit('unpublish', props.post)
 }
 
 // 查看笔记详情 - 触发view事件而不是跳转
@@ -229,7 +239,7 @@ const getStatusClass = (status) => {
   gap: 0.5rem;
   align-items: flex-end;
   flex-shrink: 0;
-  width: 80px;
+  width: max-content;
 }
 
 .post-lower {
@@ -397,6 +407,15 @@ const getStatusClass = (status) => {
 .delete-btn {
   background: var(--primary-color);
   color: white;
+}
+
+.unpublish-btn {
+  color: var(--text-color-primary);
+  background: var(--bg-color-secondary);
+}
+
+.unpublish-btn:hover {
+  background: var(--bg-color-tertiary);
 }
 
 .delete-btn:hover {

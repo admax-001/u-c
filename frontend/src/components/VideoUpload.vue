@@ -40,6 +40,11 @@
             已设置自定义封面
           </div>
         </div>
+        <button type="button" class="remove-video-btn" aria-label="删除已添加的视频"
+          @click.stop="removeVideo">
+          <SvgIcon name="delete" width="16" height="16" />
+          删除
+        </button>
       </div>
 
       <!-- 上传占位符 -->
@@ -752,6 +757,23 @@ defineExpose({
   margin-left: 12px;
   flex: 1;
   color: var(--text-color-primary);
+}
+
+.remove-video-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--danger-color, #e5484d);
+  background: var(--bg-color-primary);
+  cursor: pointer;
+}
+
+.remove-video-btn:hover {
+  background: var(--bg-color-tertiary);
 }
 
 .success-text {

@@ -6,3 +6,5 @@ export const getDocs = (lang = 'zh') => request.get('/system/docs', { params: { 
 // 按文档名与语言获取 Markdown 原文
 export const getDocByName = (name, lang = 'zh') =>
   request.get(`/system/docs/${name}`, { params: { lang } })
+
+export const getAnnouncement = () => request.get('/system/announcement')

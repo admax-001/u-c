@@ -71,6 +71,52 @@ function orderOf(c, allowed, dflt) {
 }
 
 // ============================================================
+// 站点公告（单条公告，公开读取，管理员编辑）
+// ============================================================
+admin.get('/site-announcement', async (c) => {
+  const row = await c.env.DB.prepare(
+    'SELECT content, is_active, updated_at FROM site_announcements WHERE id = 1'
+  ).first()
+  return c.json(ok(row ? {
+    content: row.content,
+    is_active: row.is_active === 1,
+    updated_at: row.updated_at
+  } : null))
+})
+
+admin.put('/site-announcement', async (c) => {
+  const body = await c.req.json().catch(() => ({}))
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.content !== 'string') {
+    return fail(400, '公告内容格式错误', 400)
+  }
+  if (![true, false, 0, 1].includes(body.is_active)) return fail(400, '公告状态格式错误', 400)
+
+  const content = body.content.trim()
+  if (content.length > 300) return fail(400, '公告内容不能超过 300 个字符', 400)
+  const isActive = body.is_active === true || body.is_active === 1
+  if (isActive && !content) return fail(400, '启用公告时内容不能为空', 400)
+
+  await c.env.DB.prepare(
+    `INSERT INTO site_announcements (id, content, is_active, updated_at, updated_by)
+     VALUES (1, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?)
+     ON CONFLICT(id) DO UPDATE SET
+       content = excluded.content,
+       is_active = excluded.is_active,
+       updated_at = excluded.updated_at,
+       updated_by = excluded.updated_by`
+  ).bind(content, isActive ? 1 : 0, c.get('auth').uid).run()
+
+  const row = await c.env.DB.prepare(
+    'SELECT content, is_active, updated_at FROM site_announcements WHERE id = 1'
+  ).first()
+  return c.json(ok({
+    content: row.content,
+    is_active: row.is_active === 1,
+    updated_at: row.updated_at
+  }, '公告已保存'))
+})
+
+// ============================================================
 // 动态监控（GET /admin/monitor/activities）
 // 聚合最近的注册 / 发布笔记 / 发表评论，按时间倒序
 // ============================================================

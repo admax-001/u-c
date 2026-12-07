@@ -198,7 +198,7 @@ if (toml !== before) {
 T('\n[5/8] 导入建表 schema.sql ...')
 const sch = wr(['d1', 'execute', DB_NAME, '--remote', '--file=schema.sql', '-y'])
 if (!sch.ok) { T('  × 失败：\n' + sch.out); process.exit(1) }
-T('  √ 建表完成（V1 7 张表）')
+T('  √ 建表完成（V1 阅读侧表与站点公告配置）')
 
 // 5.1 V2 迁移：users/posts 加列（幂等：duplicate column 视为已迁移跳过）
 T('\n[5/8] V2 迁移 migrations/001-v2-user-columns.sql ...')
@@ -260,6 +260,12 @@ if (!mig5.ok) {
 } else {
   T('  √ 通知评论定位列完成（notifications.target_comment_id）')
 }
+
+// 5.7 V3 迁移：站点公告配置
+T('\n[5/8] V3 迁移 migrations/006-site-announcement.sql ...')
+const mig6 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/006-site-announcement.sql', '-y'])
+if (!mig6.ok) { T('  × 失败：\n' + mig6.out); process.exit(1) }
+T('  √ 站点公告配置表已就绪')
 
 // 6. 种子数据：仅当库中无用户时导入（已有用户 → 跳过，保护已注册账号与首个管理员不被重置）
 T('\n[6/8] 导入种子数据 seed.sql（已有用户则跳过保护）...')

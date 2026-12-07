@@ -118,7 +118,8 @@ const formFields = computed(() => {
       key: 'image_urls',
       label: '图片',
       type: 'multi-image-upload',
-      maxImages: 9
+      maxImages: 9,
+      allowDeleteLast: true
     })
   }
 

@@ -95,7 +95,7 @@ const formFields = computed(() => {
 
   // 根据笔记类型添加不同的媒体上传字段
   baseFields.push(
-    { key: 'images', label: '图片上传', type: 'multi-image-upload', maxImages: 9, condition: { field: 'type', value: 1 } },
+    { key: 'images', label: '图片上传', type: 'multi-image-upload', maxImages: 9, allowDeleteLast: true, condition: { field: 'type', value: 1 } },
     { key: 'video_upload', label: '视频上传', type: 'video-upload', condition: { field: 'type', value: 2 } }
   )
 

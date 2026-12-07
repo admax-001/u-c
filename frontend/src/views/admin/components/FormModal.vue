@@ -112,7 +112,9 @@
             </div>
             <MultiImageUpload v-else-if="field.type === 'multi-image-upload'"
               :ref="el => setMultiImageUploadRef(field.key, el)" :model-value="getMultiImageUploadValue(field.key)"
-              @update:model-value="handleImageUploadChange" :max-images="field.maxImages || 9" />
+              @update:model-value="value => handleImageUploadChange(field.key, value)"
+              :max-images="field.maxImages || 9"
+              :allow-delete-last="field.allowDeleteLast ?? false" />
             <TagSelector v-else-if="field.type === 'tags'" :model-value="formData[field.key] || []"
               @update:model-value="updateField(field.key, $event)" :max-tags="field.maxTags || 10" />
             <div v-else-if="field.type === 'interest-input'" class="interest-input-container">
@@ -562,7 +564,7 @@ watch(() => formData.value['video_upload'], (newVideoData, oldVideoData) => {
 }, { deep: true, immediate: true })
 
 // 处理图片上传组件的变化
-const handleImageUploadChange = (value) => {
+const handleImageUploadChange = (fieldKey, value) => {
   // 设置标志，防止循环更新
   isUpdatingFromImageComponent = true
 
@@ -583,22 +585,9 @@ const handleImageUploadChange = (value) => {
   // 创建新的数据对象，一次性更新多个字段
   const newData = { ...props.formData }
 
-  if (value && Array.isArray(value) && value.length > 0) {
-    const newImages = []
-
-    value.forEach((imageItem) => {
-      if (imageItem.uploaded && imageItem.url) {
-        // 已上传的图片，直接使用其URL
-        newImages.push(imageItem.url)
-      }
-      // 移除占位符逻辑，因为现在直接使用uploadAllImages方法上传
-    })
-
-    newData['images'] = newImages
-  } else {
-    // 如果没有图片，清空相关字段
-    newData['images'] = []
-  }
+  newData[fieldKey] = (value || [])
+    .filter(imageItem => imageItem.uploaded && imageItem.url)
+    .map(imageItem => imageItem.url)
 
   // 一次性emit更新，避免多次触发
   emit('update:formData', newData)
@@ -643,6 +632,11 @@ const handleVideoUploadChange = (value) => {
   // 更新表单数据
   const newData = { ...props.formData }
   newData['video_upload'] = processedValue
+  if (!value || typeof value === 'string') {
+    newData.video = null
+    newData.video_url = ''
+    newData.cover_url = ''
+  }
   emit('update:formData', newData)
 }
 

@@ -16,12 +16,22 @@
       </div>
     </div>
 
+    <aside v-if="isLoggedIn && showPublishGuide" class="publish-guide" aria-label="发布笔记新手指引">
+      <div>
+        <strong><span class="guide-badge">新手指引</span>发布笔记</strong>
+        <p>误加的图片或视频可直接点删除；也可以先存入草稿箱，之后继续编辑。</p>
+      </div>
+      <button type="button" aria-label="关闭新手指引" @click="dismissPublishGuide">
+        <SvgIcon name="close" width="18" height="18" />
+      </button>
+    </aside>
+
     <div class="publish-content">
       <!-- 登录提示 -->
       <div class="login-prompt" v-if="!isLoggedIn">
         <div class="prompt-content">
           <SvgIcon name="post" width="48" height="48" class="prompt-icon" />
-          <h3>请先登录</h3>
+          <h3><button type="button" class="login-prompt-link" @click="openLoginModal">请先登录</button></h3>
           <p>登录后即可发布和管理笔记</p>
         </div>
       </div>
@@ -174,6 +184,7 @@ const showEmojiPanel = ref(false)
 const showMentionPanel = ref(false)
 const isContentFocused = ref(false)
 const showTextImageModal = ref(false)
+const showPublishGuide = ref(localStorage.getItem('hxs-publish-guide-dismissed') !== '1')
 
 const showToast = ref(false)
 const toastMessage = ref('')
@@ -243,6 +254,11 @@ const isLoggedIn = computed(() => userStore.isLoggedIn)
 // 打开登录模态框
 const openLoginModal = () => {
   authStore.openLoginModal()
+}
+
+const dismissPublishGuide = () => {
+  showPublishGuide.value = false
+  localStorage.setItem('hxs-publish-guide-dismissed', '1')
 }
 
 onMounted(async () => {
@@ -953,6 +969,52 @@ const handleSaveDraft = async () => {
   transition: background-color 0.2s ease,border-color 0.2s ease;
 }
 
+.publish-guide {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px auto 0;
+  padding: 12px 16px;
+  max-width: 760px;
+  border: 1px solid var(--border-color-primary);
+  border-radius: 10px;
+  background: var(--bg-color-secondary);
+  color: var(--text-color-primary);
+}
+
+.publish-guide strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.publish-guide p {
+  margin: 6px 0 0;
+  color: var(--text-color-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.publish-guide button {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+}
+
+.guide-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--button-text-color);
+  background: var(--primary-color);
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .header-left {
   display: flex;
   align-items: center;
@@ -1567,6 +1629,19 @@ const handleSaveDraft = async () => {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 8px 0;
+}
+
+.login-prompt-link {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-prompt-link:hover {
+  color: var(--primary-color);
 }
 
 .prompt-content p {

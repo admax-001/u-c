@@ -456,6 +456,14 @@ export const adminApi = {
     return request.post('/auth/admin/refresh', data)
   },
 
+  getSiteAnnouncement() {
+    return request.get('/admin/site-announcement')
+  },
+
+  updateSiteAnnouncement(data) {
+    return request.put('/admin/site-announcement', data)
+  },
+
   // ========== 用户管理 ==========
   // 获取用户列表
   getUsers(params = {}) {
