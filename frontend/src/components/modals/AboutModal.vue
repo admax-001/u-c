@@ -10,8 +10,8 @@
             <h2 class="about-title">关于花生</h2>
           </div>
           <p v-if="showGithubBadges" class="sheilds-section">
-            <a href="https://github.com/uyaoqi/u-c/stargazers" target="_blank" rel="noopener noreferrer">
-              <img src="https://img.shields.io/github/stars/uyaoqi/u-c?style=flat&logo=github&color=brightgreen&label=Stars"
+            <a href="https://github.com/admax-001/ucc/stargazers" target="_blank" rel="noopener noreferrer">
+              <img src="https://img.shields.io/github/stars/admax-001/ucc?style=flat&logo=github&color=brightgreen&label=Stars"
                 alt="GitHub stars">
             </a>
           </p>
@@ -111,7 +111,7 @@
               <div class="star-history-content">
                 喜欢这个项目的朋友可以给它一个 star，您的支持是我前进的动力。
               </div>
-              <a href="https://github.com/uyaoqi/u-c" target="_blank" rel="noopener noreferrer">
+              <a href="https://github.com/admax-001/ucc" target="_blank" rel="noopener noreferrer">
                 <img :src="starHistoryUrl" alt="Star History Chart">
               </a>
             </div>
@@ -147,7 +147,7 @@ const xiaRouUrl = new URL('@/assets/imgs/夏柔.ico', import.meta.url).href
 const baiduUrl = new URL('@/assets/imgs/百度.ico', import.meta.url).href
 
 const starHistoryUrl = computed(() => {
-  const baseUrl = 'https://api.star-history.com/svg?repos=uyaoqi/u-c&type=Date'
+  const baseUrl = 'https://api.star-history.com/svg?repos=admax-001/ucc&type=Date'
   return themeStore.isDark ? `${baseUrl}&theme=dark` : baseUrl
 })
 

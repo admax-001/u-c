@@ -15,7 +15,7 @@
             <span>加载中...</span>
           </div>
           <div v-else-if="captchaSvg" class="captcha-image" v-html="captchaSvg"></div>
-          <div v-else class="captcha-error">验证码加载失败，点击重试</div>
+          <div v-else class="captcha-error">{{ errorMessage || '验证码加载失败，点击重试' }}</div>
         </div>
 
         <div class="captcha-inputs">
@@ -47,6 +47,10 @@ const props = defineProps({
     default: false
   },
   captchaSvg: {
+    type: String,
+    default: ''
+  },
+  errorMessage: {
     type: String,
     default: ''
   },

@@ -22,7 +22,7 @@ node deploy.mjs      # 一键完成剩余全部
 | 1/9 | 依赖检查 | 缺 `node_modules` 自动安装 API 依赖 |
 | 2/9 | 登录检查 | `wrangler whoami`，未登录给出引导 |
 | 3/9 | D1 数据库 | 已存在则复用，不存在则创建 |
-| 4/9 | 回写配置 | 将 Worker、数据库名称及 ID 写入 `wrangler.toml` |
+| 4/9 | 回写配置 | 将 Worker、数据库名称及 ID 写入 `wrangler.toml`；未设置环境变量时沿用文件中的名称 |
 | 5/9 | Schema 与迁移 | 导入 `schema.sql`、V2/V3 表和 `migrations/001-007` |
 | 6/9 | 种子数据 | 已有用户则跳过，保护注册账号与管理员 |
 | 7/9 | 前端构建 | Vue3 → `dist/`；`--api-only` 可跳过 |
@@ -56,23 +56,16 @@ npm run deploy        # 等价 wrangler deploy（跳过重新构建）
 
 ## 方式三：Cloudflare Git 集成（Workers Builds）
 
-仓库连接 Cloudflare 后，push 即自动构建部署，构建设置**全部用默认值**：
+不要直接使用默认的 `npx wrangler deploy` 发布新建的 D1 数据库：它不会创建数据表或注入 `JWT_SECRET`，验证码、登录和注册会因此返回服务器错误。请用部署脚本完成数据库迁移和 Secret 初始化：
 
 1. Cloudflare Dashboard → Workers & Pages → 创建 Worker → 连接 GitHub 仓库。
-2. Deploy command 保持默认 `npx wrangler deploy`；构建命令留空；根目录 `/`；
-   构建令牌与构建变量留空。dist/ 与 database_id 均已随仓库就绪，
-   JWT_SECRET 为 Worker 持久 secret，部署不会丢失。
-3. 每次推送到 `main` 自动部署；前端 `dist/` 已随仓库提交，本地改动后重跑
-   `node deploy.mjs` 再推即可更新产物。
+2. Deploy command 设为 `node deploy.mjs`；构建命令留空；根目录 `/`。
+   配置 Cloudflare API Token（Account Settings:Read、Workers Scripts:Edit、D1:Edit）。
+3. 默认读取仓库 `wrangler.toml` 中的 Worker 与 D1 名称；如需覆盖，再设置 `WORKER_NAME` 和 `DB_NAME` 构建变量。
+   部署脚本会导入数据库表与迁移、构建前端、部署 Worker，并在缺少时生成 `JWT_SECRET`。
+4. 每次推送到 `main` 自动部署；前端 `dist/` 也随仓库更新。
 
-> **全新 Cloudflare 账号 / 同账号新实例部署**：
-> 1. 连接仓库时 Worker 名任意（如 `cc`，不必再叫 xf-api）；
-> 2. Deploy command 改为 `node deploy.mjs`；
-> 3. “构建令牌”填自定义 API Token（Account Settings:Read + Workers Scripts:Edit + D1:Edit）；
-> 4. “构建变量”加两行：`WORKER_NAME=cc`、`DB_NAME=cc`（与连接名一致；不配 = 默认 xf-api/xf）。
-> 部署时 deploy.mjs 自动：list 查库→建独立 D1→回写配置→建表及迁移→导种子→构建部署→检查密钥；
-> 首个注册账号即唯一管理员。同账号可反复用不同 WORKER_NAME/DB_NAME 部署多个互不影响实例。
-> （D1 查找用 d1 list 按名匹配：CI 令牌下 d1 info 会误报不存在→create 撞名）
+> **同账号部署多个实例**：为每个实例配置独立的 `WORKER_NAME` 和 `DB_NAME`；脚本会从 D1 列表按名称复用或创建数据库，并回写对应数据库 ID。确认 Worker Builds 的 API Token 有上述权限。
 
 ## 方式四：API Token 纯命令行（服务器 / CI 无浏览器）
 
@@ -112,7 +105,7 @@ npm run dev                   # wrangler dev @8787（本地 D1 + API + 前端资
 cd frontend && npm run dev    # 仅前端 @5173（vite 代理 /api → 8787）
 ```
 
-首次 `wrangler dev` 会创建本地 D1；按需执行 `npm run db:schema:local`、`npm run db:seed:local` 初始化结构和示例数据。
+首次 `wrangler dev` 会创建本地 D1；按需执行 `npm run db:schema:local`、`npm run db:seed:local` 初始化结构和示例数据。开发认证接口时还需在本地设置 `JWT_SECRET`（例如放入不提交的 `.dev.vars`）。
 
 图片、视频上传使用 Cloudflare ImgBed。`wrangler.toml` 中的 `IMG_UPLOAD_FOLDER` 默认是 `a`，新文件会保存在图床 `/file/a/` 目录；已有上传文件不会移动。
 

@@ -5,7 +5,7 @@ import SvgIcon from '@/components/SvgIcon.vue'
 
 const router = useRouter()
 
-const GITHUB_URL = 'https://github.com/uyaoqi/u-c'
+const GITHUB_URL = 'https://github.com/admax-001/ucc'
 
 const openGithub = () => window.open(GITHUB_URL, '_blank', 'noopener')
 </script>

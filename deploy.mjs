@@ -6,11 +6,11 @@
 // 或设置环境变量 CLOUDFLARE_API_TOKEN（CI/无浏览器场景）
 //
 // 多实例部署（同账号部署多个独立 Worker，互不影响）：
-//   WORKER_NAME  Worker 名（默认 xf-api）——建议与 Git 集成连接时的 Worker 名一致
-//   DB_NAME      D1 数据库名（默认 xf）
+//   WORKER_NAME  Worker 名（默认读取 wrangler.toml）
+//   DB_NAME      D1 数据库名（默认读取 wrangler.toml）
 //   本地：set WORKER_NAME=cc&& set DB_NAME=cc&& node deploy.mjs
 //   CI（Workers Builds）：构建设置 → 构建变量填 WORKER_NAME、DB_NAME
-//   不设变量 = 默认实例 xf-api + xf（向后兼容）
+//   不设变量 = 使用 wrangler.toml 中的实例配置
 //   部署脚本会把 name/database_name/database_id 回写进 wrangler.toml 保持一致；
 //   并自动识别 CI 实际部署的 Worker 名，JWT_SECRET 按实际名注入（防配直名≠CI 名时漏注入）
 //
@@ -35,9 +35,24 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname)
 const TOML = path.join(ROOT, 'wrangler.toml')
-// 多实例配置（默认 xf-api/xf，向后兼容；CI 构建变量可覆盖）
-const WORKER_NAME = (process.env.WORKER_NAME || 'xf-api').trim()
-const DB_NAME = (process.env.DB_NAME || 'xf').trim()
+const readTomlString = (content, section, key) => {
+  let currentSection = ''
+  for (const line of content.split(/\r?\n/)) {
+    const header = line.match(/^\s*(\[\[?[^\]]+\]\]?)\s*$/)
+    if (header) {
+      currentSection = header[1]
+      continue
+    }
+    if (currentSection !== section) continue
+    const assignment = line.match(new RegExp(`^\\s*${key}\\s*=\\s*"([^"]*)"`))
+    if (assignment) return assignment[1]
+  }
+  return ''
+}
+const initialToml = fs.readFileSync(TOML, 'utf8')
+// 多实例配置（默认读取 wrangler.toml；CI 构建变量可覆盖）
+const WORKER_NAME = (process.env.WORKER_NAME || readTomlString(initialToml, '', 'name') || 'xf-api').trim()
+const DB_NAME = (process.env.DB_NAME || readTomlString(initialToml, '[[d1_databases]]', 'database_name') || 'xf').trim()
 
 const IS_WIN = process.platform === 'win32'
 const NPM = IS_WIN ? 'npm.cmd' : 'npm'
@@ -190,7 +205,7 @@ setTomlKey('database_name', DB_NAME)
 setTomlKey('database_id', dbId)
 if (toml !== before) {
   fs.writeFileSync(TOML, toml)
-  T(`  √ 已写入（name=${WORKER_NAME} · database_name=${DB_NAME} · database_id=${dbId.slice(0, 8)}...）`)
+  T(`  √ 已写入（name=${WORKER_NAME} · database_name=${DB_NAME}）`)
 } else {
   T('  √ 配置已一致，无需修改')
 }
@@ -278,6 +293,19 @@ if (!mig7.ok) {
 } else {
   T('  √ 用户兴趣标签列已就绪')
 }
+
+T('\n[5/9] 验证认证所需数据表 ...')
+const authSchema = wr([
+  'd1', 'execute', DB_NAME, '--remote',
+  '--command',
+  'SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM captchas) AS captchas, (SELECT COUNT(*) FROM user_sessions) AS sessions',
+  '--json'
+])
+if (!authSchema.ok) {
+  T('  × 认证数据表检查失败；请确认 D1 迁移已完整执行：\n' + authSchema.out)
+  process.exit(1)
+}
+T('  √ users / captchas / user_sessions 均已就绪')
 
 // 6. 种子数据：仅当库中无用户时导入（已有用户 → 跳过，保护已注册账号与首个管理员不被重置）
 T('\n[6/9] 导入种子数据 seed.sql（已有用户则跳过保护）...')

@@ -5,8 +5,8 @@
 ## 快速上手
 
 ```bash
-git clone https://github.com/uyaoqi/u-c.git
-cd u-c
+git clone https://github.com/admax-001/ucc.git
+cd ucc
 
 npm install          # 安装 API 依赖
 npx wrangler login   # 浏览器授权登录一次

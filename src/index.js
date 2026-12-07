@@ -546,6 +546,7 @@ app.get('/api/auth/captcha', async (c) => {
   const expires = new Date(Date.now() + 5 * 60 * 1000).toISOString()
   await c.env.DB.prepare("DELETE FROM captchas WHERE expires_at < datetime('now')").run()
   await c.env.DB.prepare('INSERT INTO captchas (id, code, expires_at) VALUES (?, ?, ?)').bind(id, code, expires).run()
+  c.header('Cache-Control', 'no-store')
   return c.json(ok({ captchaId: id, captchaSvg: renderCaptchaSvg(code) }))
 })
 

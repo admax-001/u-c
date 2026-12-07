@@ -8,6 +8,7 @@ const ITER = 100000
 const KEY_LEN = 32
 const TOKEN_TTL = 7 * 24 * 3600 // 7 天
 const COOKIE_NAME = 'hxs_token'
+const enc = new TextEncoder()
 
 // ---------- 密码哈希 ----------
 // Uint8Array → base64 字符串（存 salt/hash 用）

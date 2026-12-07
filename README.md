@@ -14,7 +14,7 @@
 
 前端 + API 由**同一个 Cloudflare Worker 同域托管**：Vue3 静态资产 + Hono API + D1 免费额度，无服务器、免证书、免运维，**月成本 0 元**。
 
-> **部署方式**：推荐使用本地或 GitHub Actions 执行 `node deploy.mjs`，自动创建/复用 D1、运行全部数据库迁移、构建前端并部署 Worker。Cloudflare Workers Builds 也可连接仓库；首次部署需配置含 Workers 和 D1 权限的 API Token。多实例部署可设置 `WORKER_NAME` 与 `DB_NAME`。详见 [docs/deployment.md](docs/deployment.md)。
+> **部署方式**：使用本地、GitHub Actions 或 Cloudflare Workers Builds 执行 `node deploy.mjs`，自动创建/复用 D1、运行全部数据库迁移、构建前端并部署 Worker。首次部署需配置含 Workers 和 D1 权限的 API Token；脚本默认读取 `wrangler.toml` 中的 Worker/D1 配置，多实例部署可设置 `WORKER_NAME` 与 `DB_NAME`。详见 [docs/deployment.md](docs/deployment.md)。
 
 ## ✨ 特性
 

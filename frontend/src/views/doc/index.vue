@@ -18,7 +18,7 @@ const { lang, setLang } = useSiteLang()
 const aboutStore = useAboutStore()
 const themeStore = useThemeStore()
 
-const GITHUB_URL = 'https://github.com/uyaoqi/u-c'
+const GITHUB_URL = 'https://github.com/admax-001/ucc'
 
 const FOOTER_OUT_LINKS = [
   { label: 'GitHub 仓库', href: GITHUB_URL },

@@ -118,7 +118,8 @@
     <MessageToast v-if="showToast" :message="toastMessage" :type="toastType" @close="handleToastClose" />
 
     <!-- 验证码模态框 -->
-    <CaptchaModal :show="showCaptchaModal" :captcha-svg="captchaSvg" v-model:captcha-text="formData.captchaText"
+    <CaptchaModal :show="showCaptchaModal" :captcha-svg="captchaSvg" :error-message="captchaError"
+      v-model:captcha-text="formData.captchaText"
       :is-loading="isLoadingCaptcha" @close="closeCaptchaModal" @refresh="refreshCaptcha"
       @confirm="handleCaptchaConfirm" />
   </div>
@@ -187,6 +188,7 @@ const showConfirmPassword = ref(false)
 // 验证码相关状态
 const captchaId = ref('')
 const captchaSvg = ref('')
+const captchaError = ref('')
 const showCaptchaModal = ref(false)
 const isLoadingCaptcha = ref(false)
 
@@ -308,15 +310,25 @@ const clearError = (field) => {
 // 获取验证码
 const getCaptcha = async () => {
   isLoadingCaptcha.value = true
+  captchaError.value = ''
   try {
     const response = await fetch('/api/auth/captcha')
-    const result = await response.json()
-    if (result.code === 200) {
-      captchaId.value = result.data.captchaId
-      captchaSvg.value = result.data.captchaSvg
+    const result = await response.json().catch(() => null)
+    if (!response.ok || result?.code !== 200 || !result.data?.captchaId || !result.data?.captchaSvg) {
+      captchaId.value = ''
+      captchaSvg.value = ''
+      captchaError.value = response.status >= 500
+        ? '验证码服务暂不可用，请检查服务端数据库初始化'
+        : (result?.message || '验证码加载失败，请点击重试')
+      return
     }
+    captchaId.value = result.data.captchaId
+    captchaSvg.value = result.data.captchaSvg
   } catch (error) {
     console.error('获取验证码失败:', error)
+    captchaId.value = ''
+    captchaSvg.value = ''
+    captchaError.value = '验证码加载失败，请检查网络后重试'
   } finally {
     isLoadingCaptcha.value = false
   }
@@ -339,6 +351,7 @@ const closeCaptchaModal = () => {
   showCaptchaModal.value = false
   formData.captchaText = ''
   errors.captchaText = ''
+  captchaError.value = ''
 }
 
 // 验证码验证
