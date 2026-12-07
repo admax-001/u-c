@@ -1,6 +1,6 @@
 <template>
   <CrudTable title="笔记管理" entity-name="笔记" api-endpoint="/admin/posts" :columns="columns" :form-fields="formFields"
-    :search-fields="searchFields" />
+    :create-form-fields="createFormFields" :search-fields="searchFields" />
 </template>
 
 <script setup>
@@ -30,7 +30,7 @@ const columns = [
   { key: 'id', label: 'ID', type: 'post-link', sortable: true },
   { key: 'title', label: '标题', type: 'content', sortable: false },
   { key: 'user_display_id', label: '黑小帅号', type: 'user-link', sortable: false },
-  { key: 'category', label: '分类', sortable: false },
+  { key: 'category_name', label: '分类', sortable: false },
   { key: 'type', label: '类型', type: 'mapped', map: { 1: '图文', 2: '视频' }, sortable: false },
   {
     key: 'status',
@@ -56,15 +56,17 @@ const columns = [
 
 const formFields = computed(() => {
   const baseFields = [
-    { key: 'user_id', label: '作者ID', type: 'number', required: true, placeholder: '请输入用户ID' },
     { key: 'title', label: '标题', type: 'text', required: true, placeholder: '请输入笔记标题' },
     { key: 'content', label: '内容', type: 'textarea', required: true, placeholder: '请输入笔记内容' },
+    { key: 'location', label: '发布位置', type: 'text', placeholder: '请输入位置', maxlength: 50 },
     {
       key: 'category_id',
       label: '分类',
       type: 'select',
-      required: true,
-      options: categories.value.map(cat => ({ value: cat.id, label: cat.name }))
+      options: [
+        { value: '', label: '无分类' },
+        ...categories.value.map(cat => ({ value: cat.id, label: cat.name }))
+      ]
     },
     {
       key: 'type',
@@ -101,6 +103,11 @@ const formFields = computed(() => {
 
   return baseFields
 })
+
+const createFormFields = computed(() => [
+  { key: 'user_id', label: '作者ID', type: 'number', required: true, placeholder: '请输入用户ID' },
+  ...formFields.value
+])
 
 const searchFields = computed(() => [
   { key: 'title', label: '标题', placeholder: '搜索标题' },

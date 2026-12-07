@@ -362,7 +362,7 @@ app.get('/api/posts/following', requireAuth, async (c) => {
 app.get('/api/users/:userId', optionalAuth, async (c) => {
   const key = String(c.req.param('userId'))
   const row = await c.env.DB.prepare(
-    'SELECT id, user_id, nickname, avatar, bio, gender, mbti, verified, follow_count, fans_count, like_count, created_at FROM users WHERE id = ? OR user_id = ?'
+    'SELECT id, user_id, nickname, avatar, bio, gender, mbti, zodiac_sign, education, major, interests, verified, follow_count, fans_count, like_count, created_at FROM users WHERE id = ? OR user_id = ?'
   ).bind(num(key, -1), key).first()
   if (!row) return fail(404, '用户不存在', 404)
 
@@ -382,11 +382,25 @@ app.get('/api/users/:userId', optionalAuth, async (c) => {
 
   return c.json(ok({
     id: row.id, user_id: row.user_id, nickname: row.nickname, avatar: row.avatar, bio: row.bio,
-    gender: row.gender, mbti: row.mbti, verified: row.verified,
+    gender: row.gender, mbti: row.mbti, zodiac_sign: row.zodiac_sign,
+    education: row.education, major: row.major, interests: JSON.parse(row.interests || '[]'),
+    verified: row.verified,
     followCount: row.follow_count, fansCount: row.fans_count,
     likeAndCollectCount: (row.like_count || 0) + (stats.collect_total || 0),
     postCount: stats.post_count, isFollowing,
     images: [], created_at: row.created_at
+  }))
+})
+
+app.get('/api/users/:userId/personality-tags', async (c) => {
+  const key = String(c.req.param('userId'))
+  const row = await c.env.DB.prepare(
+    'SELECT gender, zodiac_sign, mbti, education, major, interests FROM users WHERE id = ? OR user_id = ?'
+  ).bind(num(key, -1), key).first()
+  if (!row) return fail(404, '用户不存在', 404)
+  return c.json(ok({
+    ...row,
+    interests: JSON.parse(row.interests || '[]')
   }))
 })
 
@@ -664,12 +678,14 @@ app.post('/api/auth/refresh', requireAuth, async (c) => {
 // ---------- 当前登录用户信息（返回完整档案，前端 getCurrentUser 直接存 userInfo）----------
 app.get('/api/auth/me', requireAuth, async (c) => {
   const row = await c.env.DB.prepare(
-    'SELECT id, user_id, nickname, avatar, bio, gender, mbti, verified, is_admin, follow_count, fans_count, like_count, created_at FROM users WHERE id = ?'
+    'SELECT id, user_id, nickname, avatar, bio, email, gender, mbti, zodiac_sign, education, major, interests, verified, is_admin, follow_count, fans_count, like_count, created_at FROM users WHERE id = ?'
   ).bind(c.get('auth').uid).first()
   if (!row) return fail(401, '用户不存在', 401)
   return c.json(ok({
     id: row.id, user_id: row.user_id, nickname: row.nickname, avatar: row.avatar, bio: row.bio,
-    gender: row.gender, mbti: row.mbti, verified: row.verified, is_admin: !!row.is_admin,
+    email: row.email, gender: row.gender, mbti: row.mbti, zodiac_sign: row.zodiac_sign,
+    education: row.education, major: row.major, interests: JSON.parse(row.interests || '[]'),
+    verified: row.verified, is_admin: !!row.is_admin,
     follow_count: row.follow_count, fans_count: row.fans_count, like_count: row.like_count,
     created_at: row.created_at
   }, '已登录'))
@@ -750,7 +766,15 @@ app.put('/api/users/:userId', requireAuth, requireWritable, async (c) => {
     fields.nickname = v
   }
   if (b.bio != null) fields.bio = String(b.bio).slice(0, 200)
-  if (b.gender != null) fields.gender = ['male', 'female', 'secret'].includes(String(b.gender)) ? String(b.gender) : 'secret'
+  if (b.gender != null) {
+    const gender = String(b.gender).trim()
+    const normalizedGender = { male: '男', female: '女', secret: null, '': null }
+    if (['男', '女', 'male', 'female', 'secret', ''].includes(gender)) {
+      fields.gender = Object.hasOwn(normalizedGender, gender) ? normalizedGender[gender] : gender
+    } else {
+      return fail(400, '性别选项无效', 400)
+    }
+  }
   if (b.mbti != null) fields.mbti = /^[A-Za-z]{0,4}$/.test(String(b.mbti).trim()) ? String(b.mbti).trim().toUpperCase() : ''
   if (b.avatar != null) {
     const v = String(b.avatar).trim()
@@ -766,6 +790,13 @@ app.put('/api/users/:userId', requireAuth, requireWritable, async (c) => {
   if (b.zodiac_sign != null) fields.zodiac_sign = String(b.zodiac_sign).slice(0, 20) || null
   if (b.education != null) fields.education = String(b.education).slice(0, 30) || null
   if (b.major != null) fields.major = String(b.major).slice(0, 50) || null
+  if (b.interests != null) {
+    if (!Array.isArray(b.interests) || b.interests.length > 5 ||
+      b.interests.some(item => typeof item !== 'string' || item.trim().length > 8)) {
+      return fail(400, '兴趣标签最多 5 个，每个不超过 8 个字符', 400)
+    }
+    fields.interests = JSON.stringify([...new Set(b.interests.map(item => item.trim()).filter(Boolean))])
+  }
 
   const keys = Object.keys(fields)
   if (keys.length === 0) return fail(400, '没有可更新的字段', 400)
@@ -774,8 +805,9 @@ app.put('/api/users/:userId', requireAuth, requireWritable, async (c) => {
   ).bind(...keys.map(k => fields[k]), uid).run()
 
   const row = await c.env.DB.prepare(
-    'SELECT id, user_id, nickname, avatar, bio, gender, mbti, email, location, zodiac_sign, education, major, verified, follow_count, fans_count, like_count, created_at FROM users WHERE id = ?'
+    'SELECT id, user_id, nickname, avatar, bio, email, gender, mbti, location, zodiac_sign, education, major, interests, verified, follow_count, fans_count, like_count, created_at FROM users WHERE id = ?'
   ).bind(uid).first()
+  row.interests = JSON.parse(row.interests || '[]')
   return c.json(ok(row, '资料已更新'))
 })
 

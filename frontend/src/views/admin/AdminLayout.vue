@@ -293,7 +293,7 @@ const menuItems = [
   { path: '/admin/notifications', title: '通知管理', icon: 'notification' },
   { path: '/admin/sessions', title: '用户会话管理', icon: 'setting' },
   { path: '/admin/admin-sessions', title: '管理员会话管理', icon: 'setting' },
-  { path: '/admin/audit', title: '认证管理', icon: 'verified' },
+  { path: '/admin/audit', title: '审核记录', icon: 'verified' },
   { path: '/admin/admins', title: '管理员管理', icon: 'admin' },
   { path: '/admin/site-announcement', title: '站点公告', icon: 'notification' }
 ]
@@ -322,7 +322,7 @@ const currentPageDescription = computed(() => {
     '/admin/notifications': '管理系统通知消息',
     '/admin/sessions': '管理用户登录会话',
     '/admin/admin-sessions': '管理管理员登录会话',
-    '/admin/audit': '管理用户认证申请和审核',
+    '/admin/audit': '查看系统审核历史记录',
     '/admin/admins': '管理系统管理员账号',
     '/admin/site-announcement': '编辑主站公告栏内容和显示状态'
   }
@@ -331,11 +331,11 @@ const currentPageDescription = computed(() => {
 
 // 三类审核队列的待处理数量，用于菜单红点提示
 let auditBadgeTimer = null
-const auditBadge = ref({ posts: 0, comments: 0, verifications: 0, reports: 0 })
+const auditBadge = ref({ posts: 0, comments: 0, audit: 0, reports: 0 })
 const auditBadgePaths = {
   '/admin/post-audit': 'posts',
   '/admin/comment-audit': 'comments',
-  '/admin/audit': 'verifications',
+  '/admin/audit': 'audit',
   '/admin/reports': 'reports'
 }
 
@@ -349,11 +349,11 @@ const loadAuditBadge = async () => {
       fetch(`${apiConfig.baseURL}/admin/audit/stats`, { headers }),
       fetch(`${apiConfig.baseURL}/admin/reports/stats`, { headers })
     ])
-    const [postsResult, commentsResult, verificationsResult, reportsResult] = await Promise.all(responses.map(res => res.json()))
+    const [postsResult, commentsResult, auditResult, reportsResult] = await Promise.all(responses.map(res => res.json()))
     auditBadge.value = {
       posts: postsResult?.data?.pending || 0,
       comments: commentsResult?.data?.pending || 0,
-      verifications: verificationsResult?.data?.pending || 0,
+      audit: auditResult?.data?.pending || 0,
       reports: reportsResult?.data?.pending || 0
     }
   } catch (error) {

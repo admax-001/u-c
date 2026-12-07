@@ -1,18 +1,8 @@
 <template>
-  <CrudTable title="笔记审核" entity-name="笔记" api-endpoint="/admin/posts-audit" :columns="columns" :form-fields="formFields"
-    :search-fields="searchFields" :custom-actions="customActions" :show-create-button="false"
+  <CrudTable title="笔记审核" entity-name="笔记" api-endpoint="/admin/posts" :columns="columns" :form-fields="[]"
+    :search-fields="searchFields" :default-search-params="{ status: '2' }" :custom-actions="customActions"
+    :show-create-button="false" :show-edit-button="false"
     @custom-action="handleCustomAction" @close-filter="emit('closeFilter')">
-    <template #cell-diagnosis="{ item }">
-      <div v-if="hasDiagnosis(item)" class="violation-tags">
-        <span v-if="item.diagnosis.title" class="violation-tag"
-          :title="`标题命中违规词：${item.diagnosis.title}`">标题违规</span>
-        <span v-if="item.diagnosis.content" class="violation-tag"
-          :title="`内容命中违规词：${item.diagnosis.content}`">内容违规</span>
-        <span v-if="item.diagnosis.tags && item.diagnosis.tags.length" class="violation-tag"
-          :title="`命中违规标签：${item.diagnosis.tags.map(tag => tag.name).join('、')}`">标签违规</span>
-      </div>
-      <span v-else class="diagnosis-ok">非违规</span>
-    </template>
     <template #cell-preview="{ item }">
       <div>
         <span class="content-link" @click="openPreview(item, $event)" title="查看笔记预览">预览</span>
@@ -35,7 +25,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import CrudTable from './components/CrudTable.vue'
 import DetailCard from '@/components/DetailCard.vue'
 import MessageToast from '@/components/MessageToast.vue'
@@ -103,58 +93,31 @@ const getAuthHeaders = () => {
   return headers
 }
 
-const hasDiagnosis = (item) => {
-  const diagnosis = item?.diagnosis
-  return !!(diagnosis && (diagnosis.title || diagnosis.content || (diagnosis.tags && diagnosis.tags.length)))
-}
-
 // 表格列定义
 const columns = [
   { key: 'id', label: 'ID', type: 'post-link', sortable: true },
   { key: 'user_display_id', label: '黑小帅号', type: 'user-link', sortable: false },
-  { key: 'nickname', label: '用户昵称', sortable: false },
-  { key: 'diagnosis', label: '违规诊断', type: 'slot', sortable: false },
+  { key: 'author_name', label: '用户昵称', sortable: false },
+  { key: 'title', label: '标题', type: 'content', sortable: false },
+  { key: 'status', label: '审核状态', type: 'status', statusMap: {
+    2: { text: '待审核', class: 'status-pending' }
+  } },
   { key: 'preview', label: '预览', type: 'slot', sortable: false },
-  { key: 'created_at', label: '发起时间', type: 'date', sortable: true }
+  { key: 'created_at', label: '发布时间', type: 'date', sortable: true }
 ]
 
 const showPreview = ref(false)
 const previewItem = ref(null)
 const previewClickPosition = ref({ x: 0, y: 0 })
 
-// 表单字段定义
-const formFields = computed(() => [
-  { key: 'user_id', label: '作者ID', type: 'number', required: true, placeholder: '请输入用户ID' },
-  { key: 'title', label: '笔记标题', type: 'text', required: true, placeholder: '请输入笔记标题' },
-  { key: 'content', label: '笔记内容', type: 'textarea', required: true, placeholder: '请输入笔记内容' },
-  { key: 'category_id', label: '分类ID', type: 'number', required: true, placeholder: '请输入分类ID' },
-  {
-    key: 'status',
-    label: '笔记状态',
-    type: 'select',
-    required: false,
-    options: [
-      { value: 0, label: '已发布' },
-      { value: 1, label: '草稿' },
-      { value: 2, label: '待审核' }
-    ]
-  }
-])
-
 // 搜索字段定义
 const searchFields = [
-  {
-    key: 'diagnosis',
-    label: '违规诊断',
-    type: 'select',
-    placeholder: '全部',
-    options: [
-      { value: '', label: '全部' },
-      { value: '1', label: '违规' },
-      { value: '0', label: '非违规' }
-    ]
-  },
-  { key: 'keyword', label: '关键词', placeholder: '搜索标题或内容' },
+  { key: 'status', label: '审核状态', type: 'select', options: [
+    { value: '2', label: '待审核' },
+    { value: '0', label: '已发布' },
+    { value: '3', label: '未通过' }
+  ] },
+  { key: 'title', label: '标题', placeholder: '搜索标题' },
   { key: 'user_display_id', label: '用户黑小帅号', placeholder: '搜索用户黑小帅号' }
 ]
 
@@ -170,9 +133,10 @@ const handleCustomAction = async ({ action, item }) => {
   try {
     if (action === 'approve') {
       // 审核通过
-      const response = await fetch(`${apiConfig.baseURL}/admin/posts-audit/${item.id}/approve`, {
+      const response = await fetch(`${apiConfig.baseURL}/admin/posts/${item.id}/audit`, {
         method: 'PUT',
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status: 0 })
       })
       const result = await response.json()
       if (result.code === 200) {
@@ -184,9 +148,10 @@ const handleCustomAction = async ({ action, item }) => {
       }
     } else if (action === 'reject') {
       // 拒绝发布
-      const response = await fetch(`${apiConfig.baseURL}/admin/posts-audit/${item.id}/reject`, {
+      const response = await fetch(`${apiConfig.baseURL}/admin/posts/${item.id}/audit`, {
         method: 'PUT',
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status: 3 })
       })
       const result = await response.json()
       if (result.code === 200) {
@@ -239,31 +204,6 @@ const closePreview = () => {
 </script>
 
 <style scoped>
-.violation-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.violation-tag {
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #ff4d4f;
-  background-color: rgba(255, 77, 79, 0.12);
-  border-radius: 999px;
-  cursor: default;
-}
-
-.diagnosis-ok {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #52c41a;
-  background-color: rgba(82, 196, 26, 0.12);
-  border-radius: 999px;
-  cursor: default;
-}
-
 /* 审核预览：只读模式（不改DetailCard源码，直接在此处禁用交互） */
 .audit-detailcard-readonly :deep(.footer-actions) {
   display: none;

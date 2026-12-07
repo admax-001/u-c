@@ -1,7 +1,8 @@
 <template>
   <div class="category-management">
     <CrudTable title="分类管理" :columns="columns" :form-fields="formFields" :search-fields="searchFields"
-      :api-endpoint="apiEndpoints.list" entity-name="分类" :show-create="true" :show-edit="true" :show-delete="true"
+      :api-endpoint="apiEndpoints.list" entity-name="分类" :show-create-button="true"
+      :show-edit-button="true" :show-delete-button="true"
       :show-detail="false" />
   </div>
 </template>
@@ -14,7 +15,6 @@ const columns = [
   { key: 'name', label: '分类名称', sortable: false },
   { key: 'category_title', label: '英文标题', sortable: false },
   { key: 'post_count', label: '笔记数量', sortable: true },
-  { key: 'created_at', label: '创建时间', sortable: true, type: 'date' }
 ]
 
 const formFields = [

@@ -56,20 +56,20 @@
 
       </div>
       <div class="table-actions">
-        <template v-if="!batchMode">
-          <button @click="toggleBatchMode" class="btn btn-danger">
+        <template v-if="showDeleteButton">
+          <button v-if="!batchMode" @click="toggleBatchMode" class="btn btn-danger">
             <SvgIcon name="delete" />
             批量删除
           </button>
-        </template>
-        <template v-else>
-          <button @click="batchDelete" class="btn btn-danger" :disabled="selectedItems.length === 0">
-            <SvgIcon name="delete" />
-            确认删除 ({{ selectedItems.length }})
-          </button>
-          <button @click="toggleBatchMode" class="btn btn-outline">
-            取消
-          </button>
+          <template v-else>
+            <button @click="batchDelete" class="btn btn-danger" :disabled="selectedItems.length === 0">
+              <SvgIcon name="delete" />
+              确认删除 ({{ selectedItems.length }})
+            </button>
+            <button @click="toggleBatchMode" class="btn btn-outline">
+              取消
+            </button>
+          </template>
         </template>
         <button v-if="showCreateButton" @click="createItem" class="btn btn-primary">
           <SvgIcon name="publish" />
@@ -105,7 +105,7 @@
                 </div>
               </div>
             </th>
-            <th>操作</th>
+            <th v-if="hasRowActions">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -188,15 +188,15 @@
                 {{ item[column.key] || '-' }}
               </span>
             </td>
-            <td>
+            <td v-if="hasRowActions">
               <template v-if="customActions.length > 0">
                 <SvgIcon v-for="action in customActions" :key="action.key" :name="action.icon"
                   @click="handleCustomAction(action.key, item)" class="action-icon"
                   :title="action.title || action.key" />
               </template>
               <template v-else>
-                <SvgIcon name="edit" @click="editItem(item)" class="action-icon" />
-                <SvgIcon name="delete" @click="deleteItem(item)" class="action-icon" />
+                <SvgIcon v-if="showEditButton" name="edit" @click="editItem(item)" class="action-icon" />
+                <SvgIcon v-if="showDeleteButton" name="delete" @click="deleteItem(item)" class="action-icon" />
               </template>
             </td>
           </tr>
@@ -254,7 +254,8 @@
 
 
     <FormModal v-model:visible="showFormModal" :title="`${showCreateModal ? '新增' : '编辑'}${entityName}`"
-      :form-fields="formFields" v-model:form-data="formData" :confirm-text="showCreateModal ? '创建' : '更新'"
+      :form-fields="showCreateModal && createFormFields ? createFormFields : formFields"
+      v-model:form-data="formData" :confirm-text="showCreateModal ? '创建' : '更新'"
       :loading="formLoading" @submit="submitForm" @close="closeModals" />
 
 
@@ -301,6 +302,10 @@ const props = defineProps({
     type: Array,
     required: true
   },
+  createFormFields: {
+    type: Array,
+    default: null
+  },
   searchFields: {
     type: Array,
     default: () => []
@@ -322,6 +327,14 @@ const props = defineProps({
     default: () => ({})
   },
   showCreateButton: {
+    type: Boolean,
+    default: true
+  },
+  showEditButton: {
+    type: Boolean,
+    default: true
+  },
+  showDeleteButton: {
     type: Boolean,
     default: true
   }
@@ -404,6 +417,7 @@ const searchParams = reactive({})
 const sortField = ref(props.defaultSortField)
 const sortOrder = ref(props.defaultSortOrder)
 const openDropdown = ref(null)
+const hasRowActions = computed(() => props.customActions.length > 0 || props.showEditButton || props.showDeleteButton)
 
 // 分离下拉菜单和输入框字段
 const selectFields = computed(() => {

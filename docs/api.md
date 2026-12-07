@@ -1,4 +1,4 @@
-# API 文档（V1 · 阅读侧）
+# API 文档（当前版本）
 
 Base URL：`https://<你的worker名>.workers.dev`
 
@@ -18,7 +18,7 @@ Base URL：`https://<你的worker名>.workers.dev`
 
 ---
 
-## 只读接口（13 个）
+## 公开读取接口
 
 ### 健康检查
 
@@ -162,7 +162,7 @@ GET /api/search/suggest?keyword=学
 GET /api/posts/following?page=1
 ```
 
-V1 无登录体系，返回空列表（前端显示空态）。
+需要登录；返回已关注用户发布的笔记。
 
 ### 用户主页笔记
 
@@ -170,7 +170,17 @@ V1 无登录体系，返回空列表（前端显示空态）。
 GET /api/users/:userId/posts?page=1
 ```
 
-V1 返回空列表结构（页面不报错，V2 启用）。
+默认只返回已发布笔记；本人可以使用 `status=all` 查询自己的草稿及审核状态。
+
+### 用户资料与个性标签
+
+```
+GET /api/users/:userId
+GET /api/users/:userId/personality-tags
+PUT /api/users/:userId
+```
+
+资料更新要求登录且只能修改本人。支持昵称、头像、简介、性别、星座、MBTI、学历、专业及最多 5 个兴趣标签。
 
 ### 根路径状态页
 
@@ -182,20 +192,22 @@ GET /
 
 ---
 
-## V2 占位接口（13 个，返回 501）
+## 认证与写入接口
 
-以下写接口路由已注册，调用将返回
-`{ "code": 501, "message": "该功能将在 V2 上线开放，敬请期待" }`（HTTP 501），
-前端点击会收到明确提示而非报错：
+写入接口要求携带登录 JWT；涉及内容修改的接口还要求账号可写。管理员接口统一位于 `/api/admin/*`，要求管理员 JWT，并由后端再次验证管理员身份。
 
-| 方法 | 路径 | V2 规划 |
+| 方法 | 路径 | 用途 |
 |---|---|---|
-| POST / PUT / DELETE | `/api/posts`、`/api/posts/:id` | 发布 / 编辑 / 删除笔记 |
-| POST / DELETE | `/api/likes` | 点赞 / 取消点赞 |
-| POST / DELETE | `/api/posts/:id/collect` | 收藏 / 取消收藏 |
+| GET | `/api/auth/captcha` | 获取注册验证码 |
+| POST | `/api/auth/register`、`/api/auth/login` | 注册、登录 |
+| GET | `/api/auth/me` | 获取当前账号资料 |
+| PUT | `/api/users/:userId` | 更新本人资料 |
+| POST / PUT / DELETE | `/api/posts`、`/api/posts/:id` | 发布、编辑、删除笔记 |
+| POST / DELETE | `/api/likes`、`/api/posts/:id/collect` | 点赞、收藏 |
+| POST / DELETE | `/api/users/:id/follow` | 关注 / 取消关注 |
 | POST | `/api/comments` | 发表评论 |
-| POST | `/api/auth/login`、`/register`、`/logout`、`/admin/login` | 登录体系（JWT） |
-| POST | `/api/upload/image` | 图片上传（imgbed API 直传） |
+| GET | `/api/notifications` | 查询通知 |
+| POST / PUT | `/api/upload/image`、`/api/upload/video` | 上传图片或视频 |
 
 ## 站点公告
 

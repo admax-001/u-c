@@ -3,6 +3,7 @@
 // 契约：对齐前端 CrudTable（{data, pagination} 响应 / RESTful CRUD / 批量删除 / 搜索排序分页）
 import { Hono } from 'hono'
 import { verify } from 'hono/jwt'
+import { hashPassword } from './auth.js'
 
 const admin = new Hono()
 
@@ -165,7 +166,7 @@ admin.get('/users', async (c) => {
     `SELECT COUNT(*) AS total FROM users u ${where}`
   ).bind(...params).all()).results
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.user_id, u.nickname, u.avatar, u.bio, u.email, u.location, u.gender, u.zodiac_sign, u.mbti,
+    `    SELECT u.id, u.user_id, u.nickname, u.avatar, u.bio, u.email, u.location, u.gender, u.zodiac_sign, u.mbti, u.interests,
             u.education, u.major, u.follow_count, u.fans_count, u.like_count, u.is_active, u.is_admin, u.verified, u.created_at,
             (SELECT reason FROM user_ban ub WHERE ub.user_id = u.id AND ub.status = 0 ORDER BY ub.id DESC LIMIT 1) AS ban_reason
        FROM users u ${where} ${orderSql} LIMIT ? OFFSET ?`
@@ -174,6 +175,7 @@ admin.get('/users', async (c) => {
   return c.json(ok({
     data: results.map(r => ({
       ...r,
+      interests: JSON.parse(r.interests || '[]'),
       personality_tags: [r.gender, r.zodiac_sign, r.mbti].filter(Boolean),
       ban_status_display: r.ban_reason ? '封禁中' : '正常'
     })),
@@ -184,20 +186,41 @@ admin.get('/users', async (c) => {
 admin.get('/users/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
   const r = await c.env.DB.prepare(
-    'SELECT id, user_id, nickname, avatar, bio, email, location, gender, zodiac_sign, mbti, education, major, follow_count, fans_count, like_count, is_active, is_admin, verified, created_at FROM users WHERE id = ?'
+    'SELECT id, user_id, nickname, avatar, bio, email, location, gender, zodiac_sign, mbti, education, major, interests, follow_count, fans_count, like_count, is_active, is_admin, verified, created_at FROM users WHERE id = ?'
   ).bind(id).first()
   if (!r) return fail(404, '用户不存在', 404)
-  return c.json(ok(r))
+  return c.json(ok({ ...r, interests: JSON.parse(r.interests || '[]') }))
 })
 
 admin.post('/users', async (c) => {
   const b = await c.req.json().catch(() => ({}))
-  if (!b.user_id || !b.nickname) return fail(400, '黑小帅号与昵称必填', 400)
+  const userId = String(b.user_id || '').trim()
+  const nickname = String(b.nickname || '').trim()
+  const password = b.password
+  if (!/^[A-Za-z0-9_]{3,15}$/.test(userId)) return fail(400, '黑小帅号需 3-15 位字母、数字或下划线', 400)
+  if (!nickname || nickname.length > 30) return fail(400, '昵称需 1-30 个字符', 400)
+  if (typeof password !== 'string' || password.length < 8 || password.length > 64 ||
+    !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return fail(400, '密码需为 8-64 位且至少包含字母和数字', 400)
+  }
   const dup = await c.env.DB.prepare('SELECT 1 FROM users WHERE user_id = ?').bind(String(b.user_id)).first()
   if (dup) return fail(409, '该黑小帅号已存在', 409)
+  const interests = b.interests ?? []
+  if (!Array.isArray(interests) || interests.length > 5 ||
+    interests.some(item => typeof item !== 'string' || item.trim().length > 8)) {
+    return fail(400, '兴趣标签最多 5 个，每个不超过 8 个字符', 400)
+  }
+  const email = String(b.email || '').trim()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, '邮箱格式不正确', 400)
+  const passwordHash = await hashPassword(password)
   const r = await c.env.DB.prepare(
-    'INSERT INTO users (user_id, nickname, avatar, bio, email, location, gender, zodiac_sign, mbti) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(String(b.user_id), String(b.nickname), b.avatar || '', b.bio || '', b.email || null, b.location || '', b.gender || null, b.zodiac_sign || null, b.mbti || null).run()
+    `INSERT INTO users (user_id, nickname, password_hash, avatar, bio, email, location, gender, zodiac_sign, mbti, education, major, interests)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    userId, nickname, passwordHash, b.avatar || '', String(b.bio || '').slice(0, 200), email || null, b.location || '',
+    b.gender || null, b.zodiac_sign || null, b.mbti || null, b.education || null, b.major || null,
+    JSON.stringify([...new Set(interests.map(item => item.trim()).filter(Boolean))])
+  ).run()
   return c.json(ok({ id: r.meta?.last_row_id }, '用户创建成功'), 201)
 })
 
@@ -206,12 +229,36 @@ admin.put('/users/:id', async (c) => {
   const b = await c.req.json().catch(() => ({}))
   const row = await c.env.DB.prepare('SELECT id, is_admin FROM users WHERE id = ?').bind(id).first()
   if (!row) return fail(404, '用户不存在', 404)
+  if (b.nickname !== undefined) {
+    const nickname = String(b.nickname).trim()
+    if (!nickname || nickname.length > 30) return fail(400, '昵称需为 1-30 个字符', 400)
+    b.nickname = nickname
+  }
+  if (b.email !== undefined) {
+    const email = String(b.email || '').trim()
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, '邮箱格式不正确', 400)
+    b.email = email || null
+  }
+  if (b.is_active !== undefined && ![0, 1, '0', '1'].includes(b.is_active)) {
+    return fail(400, '账号状态无效', 400)
+  }
+  if (b.verified !== undefined && ![0, 1, 2, '0', '1', '2'].includes(b.verified)) {
+    return fail(400, '认证状态无效', 400)
+  }
   if (row.is_admin && (b.is_active === 0 || b.is_active === '0')) return fail(400, '唯一管理员账号不可封禁/停用', 400)
   const fields = ['nickname', 'avatar', 'bio', 'email', 'location', 'gender', 'zodiac_sign', 'mbti', 'education', 'major', 'is_active', 'verified']
   const sets = []
   const params = []
   for (const f of fields) {
     if (b[f] !== undefined) { sets.push(`${f} = ?`); params.push(b[f]) }
+  }
+  if (b.interests !== undefined) {
+    if (!Array.isArray(b.interests) || b.interests.length > 5 ||
+      b.interests.some(item => typeof item !== 'string' || item.trim().length > 8)) {
+      return fail(400, '兴趣标签最多 5 个，每个不超过 8 个字符', 400)
+    }
+    sets.push('interests = ?')
+    params.push(JSON.stringify([...new Set(b.interests.map(item => item.trim()).filter(Boolean))]))
   }
   if (!sets.length) return fail(400, '无有效更新字段', 400)
   params.push(id)
@@ -309,11 +356,21 @@ admin.get('/posts', async (c) => {
   const kwUser = (c.req.query('user_display_id') || c.req.query('user_id') || '').trim()
   const kwTitle = (c.req.query('title') || '').trim()
   const statusQ = c.req.query('status')
+  const typeQ = c.req.query('type')
+  const categoryQ = c.req.query('category_id')
   const conds = ['1=1']
   const params = []
   if (kwUser) { conds.push('u.user_id LIKE ?'); params.push(`%${kwUser}%`) }
   if (kwTitle) { conds.push('p.title LIKE ?'); params.push(`%${kwTitle}%`) }
   if (statusQ !== undefined && statusQ !== '') { conds.push('p.status = ?'); params.push(num(statusQ, 0)) }
+  if (typeQ !== undefined && typeQ !== '') {
+    conds.push("CASE WHEN p.video_url IS NOT NULL AND p.video_url != '' THEN 2 ELSE 1 END = ?")
+    params.push(num(typeQ, 0))
+  }
+  if (categoryQ !== undefined && categoryQ !== '') {
+    if (categoryQ === 'null') conds.push('p.category_id IS NULL')
+    else { conds.push('p.category_id = ?'); params.push(num(categoryQ, 0)) }
+  }
   const where = 'WHERE ' + conds.join(' AND ')
   const ord = orderOf(c, ['id', 'view_count', 'like_count', 'comment_count', 'created_at'], 'id')
   const map = { id: 'p.id', view_count: 'p.view_count', like_count: 'p.like_count', comment_count: 'p.comment_count', created_at: 'p.created_at' }
@@ -323,14 +380,25 @@ admin.get('/posts', async (c) => {
   ).bind(...params).all()).results
   const { results } = await c.env.DB.prepare(
     `SELECT p.id, p.title, p.content, p.status, p.view_count, p.like_count, p.collect_count, p.comment_count, p.created_at,
+            p.category_id, p.location, p.video_url, p.cover_url,
+            CASE WHEN p.video_url IS NOT NULL AND p.video_url != '' THEN 2 ELSE 1 END AS type,
             u.id AS author_id, u.user_id AS user_display_id, u.nickname AS author_name, u.avatar AS author_avatar,
-            c.name AS category_name
+            c.name AS category_name,
+            (SELECT json_group_array(url) FROM (SELECT url FROM post_images WHERE post_id = p.id ORDER BY sort)) AS images_json,
+            (SELECT json_group_array(name) FROM (
+              SELECT t.name AS name FROM post_tags pt JOIN tags t ON pt.tag_id = t.id
+              WHERE pt.post_id = p.id ORDER BY t.name
+            )) AS tags_json
        FROM posts p LEFT JOIN users u ON p.user_id = u.id LEFT JOIN categories c ON p.category_id = c.id
        ${where} ORDER BY ${map[ord.field] || 'p.id'} ${ord.dir} LIMIT ? OFFSET ?`
   ).bind(...params, limit, offset).all()
 
   return c.json(ok({
-    data: results,
+    data: results.map(r => ({
+      ...r,
+      images: JSON.parse(r.images_json || '[]'),
+      tags: JSON.parse(r.tags_json || '[]')
+    })),
     pagination: { page, limit, total: cnt.total, pages: Math.ceil(cnt.total / limit) }
   }))
 })
@@ -339,6 +407,8 @@ admin.get('/posts/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
   const { results } = await c.env.DB.prepare(
     `SELECT p.id, p.title, p.content, p.status, p.view_count, p.like_count, p.collect_count, p.comment_count, p.location, p.created_at,
+            p.video_url, p.cover_url,
+            CASE WHEN p.video_url IS NOT NULL AND p.video_url != '' THEN 2 ELSE 1 END AS type,
             u.id AS author_id, u.user_id AS user_display_id, u.nickname AS author_name, u.avatar AS author_avatar,
             c.id AS category_id, c.name AS category_name,
             (SELECT json_group_array(pi.url) FROM post_images pi WHERE pi.post_id = p.id) AS images_json,
@@ -348,26 +418,169 @@ admin.get('/posts/:id', async (c) => {
   ).bind(id).all()
   if (!results?.length) return fail(404, '笔记不存在', 404)
   const r = results[0]
-  let images = [], tags = []
-  try { images = JSON.parse(r.images_json || '[]') } catch {}
-  try { tags = JSON.parse(r.tags_json || '[]') } catch {}
+  const images = JSON.parse(r.images_json || '[]')
+  const tags = JSON.parse(r.tags_json || '[]')
   return c.json(ok({ ...r, images, tags, tags_detail: tags.map((name, i) => ({ id: i + 1, name })) }))
+})
+
+const normalizePostTags = (value) => {
+  if (!Array.isArray(value)) return null
+  const tags = [...new Set(value.map(tag => String(tag).trim()).filter(Boolean))]
+  return tags.length <= 10 && tags.every(tag => tag.length <= 30) ? tags : null
+}
+
+const replacePostTags = async (env, postId, tags) => {
+  const old = await env.DB.prepare(
+    'SELECT t.id, t.name FROM post_tags pt JOIN tags t ON pt.tag_id = t.id WHERE pt.post_id = ?'
+  ).bind(postId).all()
+  const oldNames = new Set((old.results || []).map(row => row.name))
+  const newNames = new Set(tags)
+
+  for (const row of old.results || []) {
+    if (!newNames.has(row.name)) {
+      await env.DB.prepare('UPDATE tags SET use_count = MAX(0, use_count - 1) WHERE id = ?').bind(row.id).run()
+    }
+  }
+  await env.DB.prepare('DELETE FROM post_tags WHERE post_id = ?').bind(postId).run()
+  for (const tag of tags) {
+    if (oldNames.has(tag)) {
+      await env.DB.prepare('INSERT INTO post_tags (post_id, tag_id) SELECT ?, id FROM tags WHERE name = ?')
+        .bind(postId, tag).run()
+    } else {
+      await env.DB.prepare(
+        'INSERT INTO tags (name, use_count) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET use_count = use_count + 1'
+      ).bind(tag).run()
+      await env.DB.prepare('INSERT INTO post_tags (post_id, tag_id) SELECT ?, id FROM tags WHERE name = ?')
+        .bind(postId, tag).run()
+    }
+  }
+  await env.DB.prepare('DELETE FROM tags WHERE use_count <= 0').run()
+}
+
+admin.post('/posts', async (c) => {
+  const b = await c.req.json().catch(() => ({}))
+  const userId = num(b.user_id, 0)
+  const title = String(b.title || '').trim()
+  const content = String(b.content || '').trim()
+  const status = num(b.status, 0)
+  const type = num(b.type, 1)
+  const viewCount = b.view_count === undefined ? 0 : Number(b.view_count)
+  if (!userId || !await c.env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first()) {
+    return fail(400, '作者不存在', 400)
+  }
+  if (!title || title.length > 100) return fail(400, '标题必填且不超过 100 个字符', 400)
+  if (content.length > 5000 || (status === 0 && !content)) return fail(400, '已发布笔记需要正文且不超过 5000 字', 400)
+  if (![0, 1, 2, 3].includes(status) || ![1, 2].includes(type)) return fail(400, '笔记状态或类型无效', 400)
+  if (!Number.isSafeInteger(viewCount) || viewCount < 0) return fail(400, '浏览量必须是非负整数', 400)
+  const categoryId = b.category_id == null || b.category_id === '' ? null : num(b.category_id, 0)
+  if (categoryId && !await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(categoryId).first()) {
+    return fail(400, '分类不存在', 400)
+  }
+  const tags = b.tags === undefined ? [] : normalizePostTags(b.tags)
+  if (!tags) return fail(400, '标签最多 10 个，每个不超过 30 个字符', 400)
+  const images = b.images === undefined ? [] : b.images
+  if (!Array.isArray(images) || images.length > 18 || images.some(url => typeof url !== 'string' || !/^https?:\/\//.test(url))) {
+    return fail(400, '图片链接无效或超过 18 张', 400)
+  }
+  const video = b.video && typeof b.video === 'object' ? b.video : null
+  const videoUrl = type === 2 ? String(video?.url || b.video_url || '') : ''
+  const coverUrl = type === 2 ? String(video?.coverUrl || b.cover_url || '') : ''
+  if (type === 2 && status === 0 && !videoUrl) return fail(400, '已发布的视频笔记需要视频文件', 400)
+  if (videoUrl && !/^https?:\/\//.test(videoUrl)) return fail(400, '视频链接无效', 400)
+  if (coverUrl && !/^https?:\/\//.test(coverUrl)) return fail(400, '视频封面链接无效', 400)
+
+  const result = await c.env.DB.prepare(
+    `INSERT INTO posts (user_id, title, content, category_id, location, video_url, cover_url, status, view_count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    userId, title, content, categoryId, String(b.location || '').trim().slice(0, 50) || null,
+    videoUrl || null, coverUrl || null, status, viewCount
+  ).run()
+  const postId = result.meta?.last_row_id
+  for (let index = 0; index < images.length; index++) {
+    await c.env.DB.prepare('INSERT INTO post_images (post_id, url, sort) VALUES (?, ?, ?)')
+      .bind(postId, images[index], index).run()
+  }
+  await replacePostTags(c.env, postId, tags)
+  return c.json(ok({ id: postId }, '笔记已创建'), 201)
 })
 
 admin.put('/posts/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
   const b = await c.req.json().catch(() => ({}))
-  const row = await c.env.DB.prepare('SELECT id FROM posts WHERE id = ?').bind(id).first()
+  const row = await c.env.DB.prepare('SELECT id, title, content, status, video_url FROM posts WHERE id = ?').bind(id).first()
   if (!row) return fail(404, '笔记不存在', 404)
+  const status = b.status === undefined ? null : num(b.status, -1)
+  const type = b.type === undefined ? null : num(b.type, -1)
+  if (status !== null && ![0, 1, 2, 3].includes(status)) return fail(400, '笔记状态无效', 400)
+  if (type !== null && ![1, 2].includes(type)) return fail(400, '笔记类型无效', 400)
+  const viewCount = b.view_count === undefined ? null : Number(b.view_count)
+  if (viewCount !== null && (!Number.isSafeInteger(viewCount) || viewCount < 0)) {
+    return fail(400, '浏览量必须是非负整数', 400)
+  }
+  const title = b.title === undefined ? null : String(b.title).trim()
+  const content = b.content === undefined ? null : String(b.content).trim()
+  if (title !== null && (!title || title.length > 100)) return fail(400, '标题必填且不超过 100 个字符', 400)
+  if (content !== null && content.length > 5000) return fail(400, '正文不能超过 5000 个字符', 400)
+  const nextStatus = status ?? row.status
+  const nextTitle = title ?? row.title
+  const nextContent = content ?? row.content
+  if (nextStatus === 0 && (!nextTitle || !nextContent)) {
+    return fail(400, '已发布笔记需要标题和正文', 400)
+  }
+
   const sets = []
   const params = []
-  for (const f of ['title', 'content', 'status', 'location']) {
-    if (b[f] !== undefined) { sets.push(`${f} = ?`); params.push(b[f]) }
+  for (const [field, value] of [['title', title], ['content', content], ['status', status]]) {
+    if (value !== null) { sets.push(`${field} = ?`); params.push(value) }
   }
-  if (b.category_id !== undefined) { sets.push('category_id = ?'); params.push(b.category_id || null) }
-  if (!sets.length) return fail(400, '无有效更新字段', 400)
-  params.push(id)
-  await c.env.DB.prepare(`UPDATE posts SET ${sets.join(', ')} WHERE id = ?`).bind(...params).run()
+  if (b.location !== undefined) { sets.push('location = ?'); params.push(String(b.location || '').trim().slice(0, 50) || null) }
+  if (viewCount !== null) { sets.push('view_count = ?'); params.push(viewCount) }
+  if (b.category_id !== undefined) {
+    const categoryId = b.category_id == null || b.category_id === '' ? null : num(b.category_id, 0)
+    if (categoryId && !await c.env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(categoryId).first()) {
+      return fail(400, '分类不存在', 400)
+    }
+    sets.push('category_id = ?')
+    params.push(categoryId)
+  }
+  if (b.type !== undefined || b.video !== undefined || b.video_url !== undefined || b.cover_url !== undefined) {
+    const nextType = type ?? (row.video_url ? 2 : 1)
+    const video = b.video && typeof b.video === 'object' ? b.video : null
+    const requestedUrl = b.video_url === undefined ? (video?.url || '') : String(b.video_url || '')
+    const videoUrl = nextType === 2 ? requestedUrl : ''
+    const coverUrl = nextType === 2
+      ? String(video?.coverUrl || b.cover_url || (b.video_url === undefined ? row.cover_url || '' : ''))
+      : ''
+    if (videoUrl && !/^https?:\/\//.test(videoUrl)) return fail(400, '视频链接无效', 400)
+    if (coverUrl && !/^https?:\/\//.test(coverUrl)) return fail(400, '视频封面链接无效', 400)
+    if (nextType === 2 && (status ?? row.status) === 0 && !videoUrl) {
+      return fail(400, '已发布的视频笔记需要视频文件', 400)
+    }
+    sets.push('video_url = ?', 'cover_url = ?')
+    params.push(videoUrl || null, coverUrl || null)
+  }
+  if (b.images !== undefined && (!Array.isArray(b.images) || b.images.length > 18 ||
+    b.images.some(url => typeof url !== 'string' || !/^https?:\/\//.test(url)))) {
+    return fail(400, '图片链接无效或超过 18 张', 400)
+  }
+  const tags = b.tags === undefined ? null : normalizePostTags(b.tags)
+  if (b.tags !== undefined && !tags) return fail(400, '标签最多 10 个，每个不超过 30 个字符', 400)
+  if (!sets.length && b.images === undefined && b.tags === undefined) return fail(400, '无有效更新字段', 400)
+  if (sets.length) {
+    params.push(id)
+    await c.env.DB.prepare(`UPDATE posts SET ${sets.join(', ')} WHERE id = ?`).bind(...params).run()
+  }
+
+  if (b.images !== undefined) {
+    await c.env.DB.prepare('DELETE FROM post_images WHERE post_id = ?').bind(id).run()
+    for (let index = 0; index < b.images.length; index++) {
+      await c.env.DB.prepare('INSERT INTO post_images (post_id, url, sort) VALUES (?, ?, ?)')
+        .bind(id, b.images[index], index).run()
+    }
+  }
+  if (type === 2) await c.env.DB.prepare('DELETE FROM post_images WHERE post_id = ?').bind(id).run()
+  if (tags !== null) await replacePostTags(c.env, id, tags)
   return c.json(ok({ id }, '笔记已更新'))
 })
 
@@ -405,19 +618,26 @@ admin.delete('/posts', async (c) => {
 })
 
 // ---------- 笔记审核（PUT /admin/posts/:id/audit）----------
-// status：0 通过（已发布）/ 2 待审核；自动写 audit 记录
+// status：0 已发布 / 1 草稿 / 2 待审核 / 3 未通过；自动写审核记录
 admin.put('/posts/:id/audit', async (c) => {
   const id = num(c.req.param('id'), 0)
   const b = await c.req.json().catch(() => ({}))
   const status = num(b.status, -1)
-  if (![0, 1, 2].includes(status)) return fail(400, '无效的审核状态', 400)
+  if (![0, 1, 2, 3].includes(status)) return fail(400, '无效的审核状态', 400)
   const row = await c.env.DB.prepare('SELECT id, title FROM posts WHERE id = ?').bind(id).first()
   if (!row) return fail(404, '笔记不存在', 404)
   await c.env.DB.prepare('UPDATE posts SET status = ? WHERE id = ?').bind(status, id).run()
   await c.env.DB.prepare(
-    'INSERT INTO audit (admin_id, type, target_id, source, remark, status, audit_time) VALUES (?, 3, ?, 1, ?, 1, ?)'
-  ).bind(c.get('auth').uid, id, b.remark || '', new Date().toISOString()).run()
-  return c.json(ok({ id, status }, status === 0 ? '审核通过，笔记已发布' : '已标记为待审核'))
+    'INSERT INTO audit (admin_id, type, target_id, source, remark, status, audit_time) VALUES (?, 3, ?, 1, ?, ?, ?)'
+  ).bind(
+    c.get('auth').uid,
+    id,
+    b.remark || '',
+    status === 0 ? 1 : status === 3 ? 2 : 0,
+    new Date().toISOString()
+  ).run()
+  const message = status === 0 ? '审核通过，笔记已发布' : status === 3 ? '审核未通过' : '已更新审核状态'
+  return c.json(ok({ id, status }, message))
 })
 
 // ============================================================
@@ -427,17 +647,24 @@ admin.get('/comments', async (c) => {
   const { page, limit, offset } = pageOf(c)
   const kwUser = (c.req.query('user_display_id') || '').trim()
   const kwContent = (c.req.query('content') || '').trim()
+  const postId = c.req.query('post_id')
+  const commentId = c.req.query('id')
+  const statusQ = c.req.query('status')
   const conds = ['1=1']
   const params = []
   if (kwUser) { conds.push('u.user_id LIKE ?'); params.push(`%${kwUser}%`) }
   if (kwContent) { conds.push('cm.content LIKE ?'); params.push(`%${kwContent}%`) }
+  if (postId) { conds.push('cm.post_id = ?'); params.push(num(postId, 0)) }
+  if (commentId) { conds.push('cm.id = ?'); params.push(num(commentId, 0)) }
+  if (statusQ !== undefined && statusQ !== '') { conds.push('cm.status = ?'); params.push(num(statusQ, 0)) }
   const where = 'WHERE ' + conds.join(' AND ')
   const [cnt] = (await c.env.DB.prepare(
     `SELECT COUNT(*) AS total FROM comments cm LEFT JOIN users u ON cm.user_id = u.id ${where}`
   ).bind(...params).all()).results
   const { results } = await c.env.DB.prepare(
-    `SELECT cm.id, cm.post_id, cm.content, cm.status, cm.created_at,
-            u.id AS author_id, u.user_id AS user_display_id, u.nickname, u.avatar
+    `SELECT cm.id, cm.post_id, cm.user_id, cm.content, cm.status, cm.created_at,
+            u.id AS author_id, u.user_id AS user_display_id, u.nickname, u.avatar, u.verified,
+            u.location AS user_location
        FROM comments cm LEFT JOIN users u ON cm.user_id = u.id
        ${where} ORDER BY cm.id DESC LIMIT ? OFFSET ?`
   ).bind(...params, limit, offset).all()
@@ -445,6 +672,29 @@ admin.get('/comments', async (c) => {
     data: results,
     pagination: { page, limit, total: cnt.total, pages: Math.ceil(cnt.total / limit) }
   }))
+})
+
+admin.put('/comments/:id', async (c) => {
+  const id = num(c.req.param('id'), 0)
+  const b = await c.req.json().catch(() => ({}))
+  const comment = await c.env.DB.prepare('SELECT id, post_id, content FROM comments WHERE id = ?').bind(id).first()
+  if (!comment) return fail(404, '评论不存在', 404)
+
+  const content = b.content === undefined ? comment.content : String(b.content).trim()
+  const postId = b.post_id === undefined ? comment.post_id : num(b.post_id, 0)
+  if (!content || content.length > 2000) return fail(400, '评论内容必填且不能超过 2000 个字符', 400)
+  const post = await c.env.DB.prepare('SELECT id FROM posts WHERE id = ?').bind(postId).first()
+  if (!post) return fail(400, '笔记不存在', 400)
+  if (postId === comment.post_id && content === comment.content) return fail(400, '没有可更新的内容', 400)
+
+  await c.env.DB.prepare('UPDATE comments SET content = ?, post_id = ? WHERE id = ?')
+    .bind(content, postId, id).run()
+  if (postId !== comment.post_id) {
+    await c.env.DB.prepare('UPDATE posts SET comment_count = MAX(0, comment_count - 1) WHERE id = ?')
+      .bind(comment.post_id).run()
+    await c.env.DB.prepare('UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?').bind(postId).run()
+  }
+  return c.json(ok({ id }, '评论已更新'))
 })
 
 admin.delete('/comments/:id', async (c) => {
@@ -461,8 +711,15 @@ admin.delete('/comments', async (c) => {
   if (!Array.isArray(ids) || !ids.length) return fail(400, '缺少 ids', 400)
   let deleted = 0
   for (const id of ids.map(n => num(n, 0)).filter(n => n > 0)) {
+    const comment = await c.env.DB.prepare('SELECT post_id FROM comments WHERE id = ?').bind(id).first()
     const r = await c.env.DB.prepare('DELETE FROM comments WHERE id = ?').bind(id).run()
-    if (r.meta?.changes) deleted++
+    if (r.meta?.changes) {
+      deleted++
+      if (comment) {
+        await c.env.DB.prepare('UPDATE posts SET comment_count = MAX(0, comment_count - 1) WHERE id = ?')
+          .bind(comment.post_id).run()
+      }
+    }
   }
   return c.json(ok({ deleted }, `已删除 ${deleted} 条评论`))
 })
@@ -476,25 +733,65 @@ admin.put('/comments/:id/audit', async (c) => {
   if (!row) return fail(404, '评论不存在', 404)
   await c.env.DB.prepare('UPDATE comments SET status = ? WHERE id = ?').bind(status, id).run()
   await c.env.DB.prepare(
-    'INSERT INTO audit (admin_id, type, target_id, source, remark, status, audit_time) VALUES (?, 4, ?, 1, ?, 1, ?)'
-  ).bind(c.get('auth').uid, id, b.remark || '', new Date().toISOString()).run()
+    'INSERT INTO audit (admin_id, type, target_id, source, remark, status, audit_time) VALUES (?, 4, ?, 1, ?, ?, ?)'
+  ).bind(
+    c.get('auth').uid,
+    id,
+    b.remark || '',
+    status === 1 ? 1 : status === 2 ? 2 : 0,
+    new Date().toISOString()
+  ).run()
   return c.json(ok({ id, status }, '评论审核完成'))
+})
+
+admin.get('/posts-audit/stats', async (c) => {
+  const [row] = (await c.env.DB.prepare(
+    'SELECT COUNT(*) AS pending FROM posts WHERE status = 2'
+  ).all()).results
+  return c.json(ok({ total: row.pending, pending: row.pending }))
+})
+
+admin.get('/comments-audit/stats', async (c) => {
+  const [row] = (await c.env.DB.prepare(
+    'SELECT COUNT(*) AS pending FROM comments WHERE status = 0'
+  ).all()).results
+  return c.json(ok({ total: row.pending, pending: row.pending }))
 })
 
 // ============================================================
 // 分类 / 标签管理（V1 表直接 CRUD）
 // ============================================================
 admin.get('/categories', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT id, name, title, category_title FROM categories ORDER BY id').all()
+  const allowedSort = ['id', 'name', 'category_title', 'post_count']
+  const sortField = c.req.query('sortField')
+  const sortOrder = c.req.query('sortOrder') === 'desc' ? 'DESC' : 'ASC'
+  const orderBy = allowedSort.includes(sortField) ? sortField : 'id'
+  const name = (c.req.query('name') || '').trim()
+  const categoryTitle = (c.req.query('category_title') || '').trim()
+  const conds = []
+  const params = []
+  if (name) { conds.push('c.name LIKE ?'); params.push(`%${name}%`) }
+  if (categoryTitle) { conds.push('c.category_title LIKE ?'); params.push(`%${categoryTitle}%`) }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
+  const { results } = await c.env.DB.prepare(
+    `SELECT c.id, c.name, c.title, c.category_title,
+            (SELECT COUNT(*) FROM posts p WHERE p.category_id = c.id) AS post_count
+       FROM categories c ${where} ORDER BY ${orderBy} ${sortOrder}`
+  ).bind(...params).all()
   const total = results.length
   return c.json(ok({ data: results, pagination: { page: 1, limit: 100, total, pages: 1 } }))
 })
 admin.post('/categories', async (c) => {
   const b = await c.req.json().catch(() => ({}))
-  if (!b.name || !b.category_title) return fail(400, '分类名与英文标题必填', 400)
+  const name = String(b.name || '').trim()
+  const categoryTitle = String(b.category_title || '').trim()
+  if (!name || !categoryTitle) return fail(400, '分类名与英文标题必填', 400)
+  if (name.length > 50 || !/^[a-z]+$/.test(categoryTitle) || categoryTitle.length > 50) {
+    return fail(400, '分类名最多 50 字，英文标题需为 1-50 位小写字母', 400)
+  }
   try {
     const r = await c.env.DB.prepare('INSERT INTO categories (name, title, category_title) VALUES (?, ?, ?)')
-      .bind(String(b.name), String(b.title || b.category_title), String(b.category_title)).run()
+      .bind(name, String(b.title || categoryTitle), categoryTitle).run()
     return c.json(ok({ id: r.meta?.last_row_id }, '分类已创建'), 201)
   } catch (e) {
     return fail(409, '分类名或英文标题重复', 409)
@@ -506,13 +803,25 @@ admin.put('/categories/:id', async (c) => {
   const sets = []
   const params = []
   for (const f of ['name', 'title', 'category_title']) {
-    if (b[f] !== undefined) { sets.push(`${f} = ?`); params.push(b[f]) }
+    if (b[f] !== undefined) {
+      const value = String(b[f]).trim()
+      if (f === 'name' && (!value || value.length > 50)) return fail(400, '分类名必填且最多 50 字', 400)
+      if (f === 'category_title' && (!/^[a-z]+$/.test(value) || value.length > 50)) {
+        return fail(400, '英文标题需为 1-50 位小写字母', 400)
+      }
+      sets.push(`${f} = ?`)
+      params.push(value)
+    }
   }
   if (!sets.length) return fail(400, '无有效更新字段', 400)
   params.push(id)
-  const r = await c.env.DB.prepare(`UPDATE categories SET ${sets.join(', ')} WHERE id = ?`).bind(...params).run()
-  if (!r.meta?.changes) return fail(404, '分类不存在', 404)
-  return c.json(ok({ id }, '分类已更新'))
+  try {
+    const r = await c.env.DB.prepare(`UPDATE categories SET ${sets.join(', ')} WHERE id = ?`).bind(...params).run()
+    if (!r.meta?.changes) return fail(404, '分类不存在', 404)
+    return c.json(ok({ id }, '分类已更新'))
+  } catch {
+    return fail(409, '分类名或英文标题重复', 409)
+  }
 })
 admin.delete('/categories/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
@@ -535,19 +844,28 @@ admin.get('/tags', async (c) => {
 })
 admin.post('/tags', async (c) => {
   const b = await c.req.json().catch(() => ({}))
-  if (!b.name) return fail(400, '标签名必填', 400)
+  const name = String(b.name || '').trim()
+  if (!name || name.length > 30) return fail(400, '标签名必填且不能超过 30 个字符', 400)
   try {
-    const r = await c.env.DB.prepare('INSERT INTO tags (name, use_count) VALUES (?, 0)').bind(String(b.name).trim()).run()
+    const r = await c.env.DB.prepare('INSERT INTO tags (name, use_count) VALUES (?, 0)').bind(name).run()
     return c.json(ok({ id: r.meta?.last_row_id }, '标签已创建'), 201)
-  } catch { return fail(409, '标签已存在', 409) }
+  } catch {
+    return fail(409, '标签已存在', 409)
+  }
 })
 admin.put('/tags/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
   const b = await c.req.json().catch(() => ({}))
   if (b.name === undefined) return fail(400, '无有效更新字段', 400)
-  const r = await c.env.DB.prepare('UPDATE tags SET name = ? WHERE id = ?').bind(String(b.name).trim(), id).run()
-  if (!r.meta?.changes) return fail(404, '标签不存在', 404)
-  return c.json(ok({ id }, '标签已更新'))
+  const name = String(b.name).trim()
+  if (!name || name.length > 30) return fail(400, '标签名必填且不能超过 30 个字符', 400)
+  try {
+    const r = await c.env.DB.prepare('UPDATE tags SET name = ? WHERE id = ?').bind(name, id).run()
+    if (!r.meta?.changes) return fail(404, '标签不存在', 404)
+    return c.json(ok({ id }, '标签已更新'))
+  } catch {
+    return fail(409, '标签已存在', 409)
+  }
 })
 admin.delete('/tags/:id', async (c) => {
   const id = num(c.req.param('id'), 0)
@@ -679,13 +997,25 @@ crudRoutes({
 admin.get('/notifications', async (c) => {
   const { page, limit, offset } = pageOf(c)
   const kwUser = (c.req.query('user_display_id') || '').trim()
-  const where = kwUser ? 'WHERE u.user_id LIKE ?' : ''
-  const params = kwUser ? [`%${kwUser}%`] : []
+  const title = (c.req.query('title') || '').trim()
+  const conds = []
+  const params = []
+  if (kwUser) { conds.push('u.user_id LIKE ?'); params.push(`%${kwUser}%`) }
+  if (title) { conds.push('n.title LIKE ?'); params.push(`%${title}%`) }
+  if (c.req.query('type') !== undefined && c.req.query('type') !== '') {
+    conds.push('n.type = ?')
+    params.push(num(c.req.query('type'), -1))
+  }
+  if (c.req.query('is_read') !== undefined && c.req.query('is_read') !== '') {
+    conds.push('n.is_read = ?')
+    params.push(num(c.req.query('is_read'), -1))
+  }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const [cnt] = (await c.env.DB.prepare(
     `SELECT COUNT(*) AS total FROM notifications n LEFT JOIN users u ON n.user_id = u.id ${where}`
   ).bind(...params).all()).results
   const { results } = await c.env.DB.prepare(
-    `SELECT n.id, n.type, n.title, n.content, n.target_id, n.is_read, n.created_at,
+    `SELECT n.id, n.type, n.title, n.content, n.target_id, n.sender_id, n.is_read, n.created_at,
             u.id AS user_pk, u.user_id AS user_display_id, u.nickname
        FROM notifications n LEFT JOIN users u ON n.user_id = u.id
        ${where} ORDER BY n.id DESC LIMIT ? OFFSET ?`
@@ -694,10 +1024,13 @@ admin.get('/notifications', async (c) => {
 })
 admin.post('/notifications', async (c) => {
   const b = await c.req.json().catch(() => ({}))
-  const userId = num(b.user_id, 0)
+  const recipient = String(b.user_id || '').trim()
+  const userId = num(recipient, 0)
   const title = String(b.title || '').trim()
-  if (!userId || !title) return fail(400, '接收者与标题必填', 400)
-  const u = await c.env.DB.prepare('SELECT id FROM users WHERE id = ? OR user_id = ?').bind(userId, String(b.user_id || '')).first()
+  if (!recipient || !title) return fail(400, '接收者与标题必填', 400)
+  if (title.length > 100) return fail(400, '通知标题不能超过 100 个字符', 400)
+  const u = await c.env.DB.prepare('SELECT id FROM users WHERE id = ? OR user_id = ?')
+    .bind(userId, recipient).first()
   if (!u) return fail(404, '接收用户不存在', 404)
   const r = await c.env.DB.prepare(
     'INSERT INTO notifications (user_id, sender_id, type, title, content, target_id) VALUES (?, ?, 0, ?, ?, NULL)'
@@ -725,8 +1058,14 @@ admin.delete('/notifications', async (c) => {
 admin.get('/sessions', async (c) => {
   const { page, limit, offset } = pageOf(c)
   const kwUser = (c.req.query('user_display_id') || '').trim()
-  const where = kwUser ? 'WHERE u.user_id LIKE ?' : ''
-  const params = kwUser ? [`%${kwUser}%`] : []
+  const conds = []
+  const params = []
+  if (kwUser) { conds.push('u.user_id LIKE ?'); params.push(`%${kwUser}%`) }
+  if (c.req.query('is_active') !== undefined && c.req.query('is_active') !== '') {
+    conds.push('s.is_active = ?')
+    params.push(num(c.req.query('is_active'), -1))
+  }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : ''
   const [cnt] = (await c.env.DB.prepare(
     `SELECT COUNT(*) AS total FROM user_sessions s LEFT JOIN users u ON s.user_id = u.id ${where}`
   ).bind(...params).all()).results
@@ -776,15 +1115,24 @@ admin.delete('/admins/:id', (c) => fail(400, '唯一管理员不可删除（如�
 // 管理员会话（复用 user_sessions，取管理员的会话视图）
 admin.get('/admin-sessions', async (c) => {
   const { page, limit, offset } = pageOf(c)
+  const kw = (c.req.query('username') || '').trim()
+  const conds = ['u.is_admin = 1']
+  const params = []
+  if (kw) { conds.push('u.user_id LIKE ?'); params.push(`%${kw}%`) }
+  if (c.req.query('is_active') !== undefined && c.req.query('is_active') !== '') {
+    conds.push('s.is_active = ?')
+    params.push(num(c.req.query('is_active'), -1))
+  }
+  const where = `WHERE ${conds.join(' AND ')}`
   const [cnt] = (await c.env.DB.prepare(
-    'SELECT COUNT(*) AS total FROM user_sessions s JOIN users u ON s.user_id = u.id WHERE u.is_admin = 1'
-  ).all()).results
+    `SELECT COUNT(*) AS total FROM user_sessions s JOIN users u ON s.user_id = u.id ${where}`
+  ).bind(...params).all()).results
   const { results } = await c.env.DB.prepare(
     `SELECT s.id, s.token_id, s.expires_at, s.is_active, s.created_at,
             u.id AS admin_pk, u.user_id, u.nickname
        FROM user_sessions s JOIN users u ON s.user_id = u.id
-       WHERE u.is_admin = 1 ORDER BY s.id DESC LIMIT ? OFFSET ?`
-  ).bind(limit, offset).all()
+       ${where} ORDER BY s.id DESC LIMIT ? OFFSET ?`
+  ).bind(...params, limit, offset).all()
   return c.json(ok({
     data: results.map(r => ({ ...r, token_id: String(r.token_id || '').slice(0, 8) + '…' })),
     pagination: { page, limit, total: cnt.total, pages: Math.ceil(cnt.total / limit) }
@@ -795,6 +1143,18 @@ admin.delete('/admin-sessions/:id', async (c) => {
   const r = await c.env.DB.prepare('UPDATE user_sessions SET is_active = 0 WHERE id = ?').bind(id).run()
   if (!r.meta?.changes) return fail(404, '会话不存在', 404)
   return c.json(ok({ id }, '会话已吊销'))
+})
+admin.delete('/admin-sessions', async (c) => {
+  const { ids } = await c.req.json().catch(() => ({}))
+  if (!Array.isArray(ids) || !ids.length) return fail(400, '缺少 ids', 400)
+  let revoked = 0
+  for (const id of ids.map(value => num(value, 0)).filter(value => value > 0)) {
+    const result = await c.env.DB.prepare(
+      'UPDATE user_sessions SET is_active = 0 WHERE id = ? AND user_id IN (SELECT id FROM users WHERE is_admin = 1)'
+    ).bind(id).run()
+    if (result.meta?.changes) revoked++
+  }
+  return c.json(ok({ revoked }, `已吊销 ${revoked} 个管理员会话`))
 })
 
 // ============================================================
@@ -817,6 +1177,20 @@ admin.get('/audit', async (c) => {
        ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`
   ).bind(...params, limit, offset).all()
   return c.json(ok({ data: results, pagination: { page, limit, total: cnt.total, pages: Math.ceil(cnt.total / limit) } }))
+})
+
+admin.get('/audit/stats', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    'SELECT status, COUNT(*) AS cnt FROM audit GROUP BY status'
+  ).all()
+  const stats = { total: 0, pending: 0, approved: 0, rejected: 0 }
+  for (const row of results) {
+    stats.total += row.cnt
+    if (row.status === 0) stats.pending += row.cnt
+    else if (row.status === 1) stats.approved += row.cnt
+    else if (row.status === 2) stats.rejected += row.cnt
+  }
+  return c.json(ok(stats))
 })
 
 // ============================================================

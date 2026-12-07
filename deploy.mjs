@@ -19,7 +19,7 @@
 //   2. 登录检查（wrangler whoami）
 //   3. D1 数据库查找/创建（d1 list 按名匹配，避开 CI 令牌下 d1 info 的不一致行为）
 //   4. name/database_name/database_id 自动回写 wrangler.toml
-//   5. 导入建表 schema.sql + 迁移 + 种子数据（已有用户则跳过）
+//   5. 导入建表 schema.sql + 001-007 迁移（已有用户则跳过种子数据）
 //   6. 构建前端（Vue3 → dist，可用 --api-only 跳过）
 //   7. wrangler deploy 发布 Worker（前端 + API 同域托管）
 //   8. 部署后自检 /api/health 并输出访问地址
@@ -106,11 +106,12 @@ T('  黑小帅 V3 API · Cloudflare 一键部署')
 T('  Workers + D1 免费额度 · 0 元托管')
 T('==========================================================')
 
-T('  [1/8] 依赖与登录 · [2/8] D1 数据 · [3/8] 前端构建 · [4/8] 部署上线')
+T('  [1/9] 依赖 · [2/9] Cloudflare 登录 · [3/9] D1 数据库 · [4/9] 配置')
+T('  [5/9] schema 与迁移 · [6/9] 种子数据 · [7/9] 前端构建 · [8/9] 部署和自检 · [9/9] 密钥')
 
 // 1. 根依赖
 if (!fs.existsSync(path.join(ROOT, 'node_modules', 'hono'))) {
-  T('\n[1/8] 未检测到依赖，自动安装 npm install ...')
+  T('\n[1/9] 未检测到依赖，自动安装 npm install ...')
   const inst = run(NPM, ['install', '--no-audit', '--no-fund', '--loglevel=warn'])
   if (!inst.ok) {
     T('  × npm install 失败：\n' + inst.out)
@@ -119,11 +120,11 @@ if (!fs.existsSync(path.join(ROOT, 'node_modules', 'hono'))) {
   }
   T('  √ 依赖安装完成')
 } else {
-  T('\n[1/8] √ 依赖已就绪')
+  T('\n[1/9] √ 依赖已就绪')
 }
 
 // 2. 登录
-T('\n[2/8] 检查 Cloudflare 登录状态 ...')
+T('\n[2/9] 检查 Cloudflare 登录状态 ...')
 const who = wr(['whoami'])
 if (!who.ok) {
   T('  × 未登录 Cloudflare (' + (who.out || '').slice(-200) + ')')
@@ -140,7 +141,7 @@ const emailMatch = who.out.match(/you are logged in as\s+(\S+?)[\s(]/i) || who.o
 T(`  √ 已登录${emailMatch && emailMatch[1] ? '：' + emailMatch[1] : '（API Token 模式）'}`)
 
 // 3. D1 数据库：d1 list 按名查找（CI 令牌下 d1 info 会误报不存在→create 撞名，list 才可靠）
-T(`\n[3/8] 检查 D1 数据库 ${DB_NAME} ...`)
+T(`\n[3/9] 检查 D1 数据库 ${DB_NAME} ...`)
 const findDb = () => {
   const ls = wr(['d1', 'list', '--json'])
   if (!ls.ok) return null
@@ -177,7 +178,7 @@ if (dbId) {
 }
 
 // 4. 回写 wrangler.toml（name / database_name / database_id 与本次部署目标保持一致）
-T('\n[4/8] 回写 wrangler.toml ...')
+T('\n[4/9] 回写 wrangler.toml ...')
 let toml = fs.readFileSync(TOML, 'utf8')
 const before = toml
 const setTomlKey = (key, val) => {
@@ -195,13 +196,13 @@ if (toml !== before) {
 }
 
 // 5. 导入数据
-T('\n[5/8] 导入建表 schema.sql ...')
+T('\n[5/9] 导入建表 schema.sql ...')
 const sch = wr(['d1', 'execute', DB_NAME, '--remote', '--file=schema.sql', '-y'])
 if (!sch.ok) { T('  × 失败：\n' + sch.out); process.exit(1) }
 T('  √ 建表完成（V1 阅读侧表与站点公告配置）')
 
 // 5.1 V2 迁移：users/posts 加列（幂等：duplicate column 视为已迁移跳过）
-T('\n[5/8] V2 迁移 migrations/001-v2-user-columns.sql ...')
+T('\n[5/9] V2 迁移 migrations/001-v2-user-columns.sql ...')
 const mig = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/001-v2-user-columns.sql', '-y'])
 if (!mig.ok) {
   if (/duplicate column/i.test(mig.out)) {
@@ -212,13 +213,13 @@ if (!mig.ok) {
 }
 
 // 5.2 V2 新表：follows/likes/collections/notifications/user_sessions（CREATE IF NOT EXISTS 幂等）
-T('\n[5/8] 导入 V2 互动表 v2-schema.sql ...')
+T('\n[5/9] 导入 V2 互动表 v2-schema.sql ...')
 const v2s = wr(['d1', 'execute', DB_NAME, '--remote', '--file=v2-schema.sql', '-y'])
 if (!v2s.ok) { T('  × 失败：\n' + v2s.out); process.exit(1) }
 T('  √ V2 互动表完成（follows/likes/collections/notifications/user_sessions）')
 
 // 5.3 V3 迁移：管理员引导（is_admin + 部分唯一索引，幂等：duplicate column 容忍）
-T('\n[5/8] V3 迁移 migrations/002-admin-account.sql ...')
+T('\n[5/9] V3 迁移 migrations/002-admin-account.sql ...')
 const mig2 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/002-admin-account.sql', '-y'])
 if (!mig2.ok) {
   if (/duplicate column/i.test(mig2.out)) {
@@ -229,7 +230,7 @@ if (!mig2.ok) {
 }
 
 // 5.4 V3 迁移：管理侧数据表（user_ban / audit / reports + users/comments 加列）
-T('\n[5/8] V3 迁移 migrations/003-admin-tables.sql ...')
+T('\n[5/9] V3 迁移 migrations/003-admin-tables.sql ...')
 const mig3 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/003-admin-tables.sql', '-y'])
 if (!mig3.ok) {
   if (/duplicate column/i.test(mig3.out)) {
@@ -240,7 +241,7 @@ if (!mig3.ok) {
 }
 
 // 5.5 V3 迁移：视频笔记字段（posts 加 video_url / cover_url）
-T('\n[5/8] V3 迁移 migrations/004-video-columns.sql ...')
+T('\n[5/9] V3 迁移 migrations/004-video-columns.sql ...')
 const mig4 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/004-video-columns.sql', '-y'])
 if (!mig4.ok) {
   if (/duplicate column/i.test(mig4.out)) {
@@ -251,7 +252,7 @@ if (!mig4.ok) {
 }
 
 // 5.6 V3 迁移：通知表加评论定位列（notifications.target_comment_id）
-T('\n[5/8] V3 迁移 migrations/005-notification-comment.sql ...')
+T('\n[5/9] V3 迁移 migrations/005-notification-comment.sql ...')
 const mig5 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/005-notification-comment.sql', '-y'])
 if (!mig5.ok) {
   if (/duplicate column/i.test(mig5.out)) {
@@ -262,13 +263,24 @@ if (!mig5.ok) {
 }
 
 // 5.7 V3 迁移：站点公告配置
-T('\n[5/8] V3 迁移 migrations/006-site-announcement.sql ...')
+T('\n[5/9] V3 迁移 migrations/006-site-announcement.sql ...')
 const mig6 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/006-site-announcement.sql', '-y'])
 if (!mig6.ok) { T('  × 失败：\n' + mig6.out); process.exit(1) }
 T('  √ 站点公告配置表已就绪')
 
+// 5.8 V3 迁移：为新旧数据库统一增加用户兴趣标签列
+T('\n[5/9] V3 迁移 migrations/007-profile-interests.sql ...')
+const mig7 = wr(['d1', 'execute', DB_NAME, '--remote', '--file=migrations/007-profile-interests.sql', '-y'])
+if (!mig7.ok) {
+  if (/duplicate column/i.test(mig7.out)) {
+    T('  √ 兴趣标签列已存在（幂等跳过）')
+  } else { T('  × 失败：\n' + mig7.out); process.exit(1) }
+} else {
+  T('  √ 用户兴趣标签列已就绪')
+}
+
 // 6. 种子数据：仅当库中无用户时导入（已有用户 → 跳过，保护已注册账号与首个管理员不被重置）
-T('\n[6/8] 导入种子数据 seed.sql（已有用户则跳过保护）...')
+T('\n[6/9] 导入种子数据 seed.sql（已有用户则跳过保护）...')
 const cntOut = wr(['d1', 'execute', DB_NAME, '--remote', '--command', 'SELECT COUNT(*) AS n FROM users', '--json'])
 const cntMatch = cntOut.ok ? cntOut.out.match(/"n"\s*:\s*(\d+)/) : null
 const userCount = cntMatch ? parseInt(cntMatch[1], 10) : 0
@@ -284,11 +296,11 @@ if (userCount > 0) {
 const skipFrontend = process.argv.includes('--api-only')
 const frontendDir = path.join(ROOT, 'frontend')
 if (skipFrontend) {
-  T('\n[7/8] 跳过前端构建（--api-only）')
+  T('\n[7/9] 跳过前端构建（--api-only）')
 } else if (!fs.existsSync(frontendDir)) {
-  T('\n[7/8] 未检测到 frontend 目录，跳过前端构建（纯 API 部署）')
+  T('\n[7/9] 未检测到 frontend 目录，跳过前端构建（纯 API 部署）')
 } else {
-  T('\n[7/8] 构建前端 Vue3 → dist ...')
+  T('\n[7/9] 构建前端 Vue3 → dist ...')
   const hasNonAscii = /[^\x00-\x7F]/.test(ROOT)
   let buildDir = frontendDir
   let distOut = path.join(ROOT, 'dist')
@@ -324,7 +336,7 @@ if (skipFrontend) {
 }
 
 // 7. 部署
-T('\n[8/8] 部署 Worker（前端 + API 同域托管）...')
+T('\n[8/9] 部署 Worker（前端 + API 同域托管）...')
 const dep = wr(['deploy'])
 if (!dep.ok) { T('  × 部署失败：\n' + dep.out); process.exit(1) }
 const urlM = dep.out.match(/https:\/\/[\w.-]+\.workers\.dev/)
@@ -343,7 +355,7 @@ if (ACTUAL_WORKER !== WORKER_NAME) {
 }
 
 // 7. 自检
-T('\n[8/8] 部署后自检 /api/health ...')
+T('\n[8/9] 部署后自检 /api/health ...')
 if (urlM) {
   try {
     const res = await fetch(apiUrl + '/api/health')

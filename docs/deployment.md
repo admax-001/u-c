@@ -15,19 +15,19 @@ npx wrangler login   # 浏览器授权登录一次（弹页点击 Allow）
 node deploy.mjs      # 一键完成剩余全部
 ```
 
-`deploy.mjs` 9 个步骤，**幂等可重跑**（已存在的资源自动跳过）：
+`deploy.mjs` 分为 9 个阶段，**幂等可重跑**（已存在的资源自动跳过）：
 
 | 步骤 | 内容 | 说明 |
 |---|---|---|
-| 1/8 | 依赖检查 | 缺 `node_modules` 自动 `npm install` |
-| 2/8 | 登录检查 | `wrangler whoami`，未登录给出引导 |
-| 3/8 | D1 数据库 | 已存在则跳过，不存在则创建 `xf` |
-| 4/8 | 回写配置 | `database_id` 自动写入 `wrangler.toml`（已是真实值则跳过） |
-| 5/8 | 建表 | 导入 `schema.sql` + V2/V3 迁移（幂等） |
-| 6/8 | 种子数据 | 已有用户则跳过（保护已注册账号与首个管理员） |
-| 7/8 | 前端构建 | Vue3 → `dist/`；`--api-only` 可跳过 |
-| 8/8 | 发布 + 自检 | `wrangler deploy` 后请求 `/api/health` |
-| 9/9 | JWT 密钥兑底 | 未设置时自动生成强随机密钥并注入；已存在则跳过，绝不覆盖 |
+| 1/9 | 依赖检查 | 缺 `node_modules` 自动安装 API 依赖 |
+| 2/9 | 登录检查 | `wrangler whoami`，未登录给出引导 |
+| 3/9 | D1 数据库 | 已存在则复用，不存在则创建 |
+| 4/9 | 回写配置 | 将 Worker、数据库名称及 ID 写入 `wrangler.toml` |
+| 5/9 | Schema 与迁移 | 导入 `schema.sql`、V2/V3 表和 `migrations/001-007` |
+| 6/9 | 种子数据 | 已有用户则跳过，保护注册账号与管理员 |
+| 7/9 | 前端构建 | Vue3 → `dist/`；`--api-only` 可跳过 |
+| 8/9 | 发布与自检 | 部署 Worker 并请求 `/api/health` |
+| 9/9 | Secret 检查 | 未设置时生成 `JWT_SECRET`；已有密钥绝不覆盖 |
 
 **Windows 用户提示**：中文路径下会自动切换到英文目录构建再拷回，无需手动处理；
 网络抖动自动重试 3 次。
@@ -65,12 +65,12 @@ npm run deploy        # 等价 wrangler deploy（跳过重新构建）
 3. 每次推送到 `main` 自动部署；前端 `dist/` 已随仓库提交，本地改动后重跑
    `node deploy.mjs` 再推即可更新产物。
 
-> **全新 Cloudflare 账号 / 同账号新实例部署（推荐做法）**：
+> **全新 Cloudflare 账号 / 同账号新实例部署**：
 > 1. 连接仓库时 Worker 名任意（如 `cc`，不必再叫 xf-api）；
 > 2. Deploy command 改为 `node deploy.mjs`；
 > 3. “构建令牌”填自定义 API Token（Account Settings:Read + Workers Scripts:Edit + D1:Edit）；
 > 4. “构建变量”加两行：`WORKER_NAME=cc`、`DB_NAME=cc`（与连接名一致；不配 = 默认 xf-api/xf）。
-> 部署时 deploy.mjs 自动：list 查库→建独立 D1→回写 toml 三项→建表导种子→部署→注入 JWT_SECRET；
+> 部署时 deploy.mjs 自动：list 查库→建独立 D1→回写配置→建表及迁移→导种子→构建部署→检查密钥；
 > 首个注册账号即唯一管理员。同账号可反复用不同 WORKER_NAME/DB_NAME 部署多个互不影响实例。
 > （D1 查找用 d1 list 按名匹配：CI 令牌下 d1 info 会误报不存在→create 撞名）
 
@@ -112,7 +112,9 @@ npm run dev                   # wrangler dev @8787（本地 D1 + API + 前端资
 cd frontend && npm run dev    # 仅前端 @5173（vite 代理 /api → 8787）
 ```
 
-首次 `wrangler dev` 会自动创建本地 D1 并导入 `schema.sql` / `seed.sql`。
+首次 `wrangler dev` 会创建本地 D1；按需执行 `npm run db:schema:local`、`npm run db:seed:local` 初始化结构和示例数据。
+
+`schema.sql` 包含基础内容表与站点公告配置。部署脚本会继续执行版本迁移，包括个人兴趣标签迁移 `007-profile-interests.sql`；不要仅对已有数据库重复导入初始数据。
 
 ## 常见问题
 

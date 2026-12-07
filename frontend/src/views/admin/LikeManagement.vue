@@ -1,6 +1,6 @@
 <template>
   <CrudTable title="点赞管理" entity-name="点赞" api-endpoint="/admin/likes" :columns="columns" :form-fields="formFields"
-    :search-fields="searchFields" />
+    :search-fields="searchFields" :show-create-button="false" :show-edit-button="false" />
 </template>
 
 <script setup>

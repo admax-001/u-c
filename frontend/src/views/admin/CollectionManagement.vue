@@ -1,6 +1,6 @@
 <template>
   <CrudTable title="收藏管理" entity-name="收藏" api-endpoint="/admin/collections" :columns="columns"
-    :form-fields="formFields" :search-fields="searchFields" />
+    :form-fields="formFields" :search-fields="searchFields" :show-create-button="false" :show-edit-button="false" />
 </template>
 
 <script setup>

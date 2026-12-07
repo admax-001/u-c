@@ -14,15 +14,17 @@
 
 前端 + API 由**同一个 Cloudflare Worker 同域托管**：Vue3 静态资产 + Hono API + D1 免费额度，无服务器、免证书、免运维，**月成本 0 元**。
 
-> **部署方式**：① 本地/CI 命令行一键部署 `node deploy.mjs`（自动建库、导数据、JWT 密钥兜底）；② Cloudflare Git 集成（Workers Builds）连接本仓库即可直接部署：构建设置全用默认值（Deploy command `npx wrangler deploy`，其余留空），dist/ 与 database_id 均已随仓库就绪，JWT_SECRET 为持久 secret 不会丢。**全新账号/新实例部署**：连接时 Worker 名任意（如 `cc`），Deploy command 改 `node deploy.mjs`，构建令牌填含 D1:Edit 的自定义 API Token，构建变量加 `WORKER_NAME`/`DB_NAME`（同名即可拥有独立 Worker+独立库，互不影响；不配=默认 xf-api/xf），详见 [docs/deployment.md](docs/deployment.md)。
+> **部署方式**：推荐使用本地或 GitHub Actions 执行 `node deploy.mjs`，自动创建/复用 D1、运行全部数据库迁移、构建前端并部署 Worker。Cloudflare Workers Builds 也可连接仓库；首次部署需配置含 Workers 和 D1 权限的 API Token。多实例部署可设置 `WORKER_NAME` 与 `DB_NAME`。详见 [docs/deployment.md](docs/deployment.md)。
 
 ## ✨ 特性
 
 - 🏠 **单 Worker 同域托管**：根路径即博客首页，`/api/*` 为接口，无跨域、无多项目
-- 📦 **一键部署**：`node deploy.mjs` 幂等可重跑（建库 → 回写配置 → 导数据 → 构建 → 发布 → JWT 密钥兑底 → 自检）
-- 💾 **D1 边缘 SQLite**：7 张表存全量数据，无连接池、无冷启动
+- 📦 **一键部署**：`node deploy.mjs` 幂等可重跑（建库 → 迁移 → 导入种子 → 构建 → 发布 → 健康检查与密钥配置）
+- 💾 **D1 边缘 SQLite**：保存用户资料、笔记媒体、互动、管理记录和站点公告
 - 🖼️ **图片外链模式**：直连图库域名加载，不消耗 Worker 流量
-- 🔌 **API 结构对齐原前端**：`transformPostData` 期望字段零改动对接
+- ✍️ **内容管理**：个人资料、图文/视频笔记、草稿、分类和标签管理
+- 🛠️ **管理员后台**：用户与内容管理、审核、通知、会话管理和站点公告设置
+- 🔌 **前后端联动**：用户编辑的资料和笔记内容会保存到 D1，并可在对应后台模块管理
 - 🇨🇳 **中文社区体验**：瀑布流无限滚动、分类频道、热门标签、搜索联想
 - 🤖 **GitHub Actions 部署**：手动触发（workflow_dispatch），需在仓库 Secrets 配置 Cloudflare Token
 
@@ -52,15 +54,16 @@ kn/
 │   └── dependabot.yml            # 依赖自动更新
 ├── docs/
 │   ├── architecture.md           # 架构说明
-│   ├── deployment.md             # 部署手册（三种姿势 + 运维）
-│   └── api.md                    # API 文档（13 读 + 13 占位）
+│   ├── deployment.md             # 部署手册、运维命令与常见问题
+│   └── api.md                    # API 文档
 ├── frontend/                     # Vue3 前端工程（Vite，构建产物 → ../dist）
 ├── scripts/gen-seed.js           # 种子数据生成脚本
 ├── src/index.js                  # API 入口（Hono）+ 静态资产兜底
 ├── dist/                         # 前端构建产物（随仓库提交，Git 集成可直接部署；本地改动后 deploy.mjs 会自动重建）
 ├── deploy.mjs                    # 一键部署脚本（核心）
 ├── wrangler.toml                 # Workers 配置（D1 + 静态资产，database_id 自动回写）
-├── schema.sql                    # 建表（7 张，幂等）
+├── schema.sql                    # 基础数据表与站点公告表
+├── migrations/                   # 数据库版本迁移（001-007）
 ├── seed.sql                      # 种子数据（生成物，可重新生成）
 ├── CHANGELOG.md                  # 更新日志（Keep a Changelog）
 ├── CONTRIBUTING.md               # 贡献指南
@@ -74,16 +77,16 @@ kn/
 | 文档 | 内容 |
 |---|---|
 | [架构说明](docs/architecture.md) | 三层拓扑、同域托管决策、数据模型、免费额度 |
-| [部署手册](docs/deployment.md) | 四种部署姿势、运维命令、常见问题 |
-| [API 文档](docs/api.md) | 13 个只读接口 + 13 个 V2 占位，含响应示例 |
+| [部署手册](docs/deployment.md) | Cloudflare 一键部署、其他部署方式、运维命令与常见问题 |
+| [API 文档](docs/api.md) | 公开接口、用户接口、管理员接口 |
 
 ## 🔖 路线图
 
 | 阶段 | 内容 | 状态 |
 |------|------|------|
-| V1 | 阅读侧前端 + API（单 Worker 同域托管，本仓库） | ✅ |
-| V2 | 互动侧：注册登录（Turnstile）、发布、点赞收藏关注、通知；图片 imgbed API 直传 | 计划 |
-| V3 | 管理侧：后台八模块、Cron 定时任务、审计与备份 | 计划 |
+| V1 | 阅读侧前端 + API（单 Worker 同域托管） | ✅ |
+| V2 | 注册登录、资料编辑、笔记发布、互动、通知和图片/视频上传 | ✅ |
+| V3 | 管理后台、审核与举报处理、会话管理、站点公告 | ✅ |
 
 图片存储策略：**imgbed API 直传为主**（自建图库，域名 + API key + 每日保活就绪），外链粘贴兜底，Cloudflare R2 长期备选；切换仅改环境变量。
 

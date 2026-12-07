@@ -1,13 +1,8 @@
 <template>
-  <CrudTable title="评论审核" entity-name="评论" api-endpoint="/admin/comments-audit"
-    :columns="columns" :form-fields="[]" :search-fields="searchFields" :custom-actions="customActions"
-    :show-create-button="false" @custom-action="handleCustomAction" @close-filter="emit('closeFilter')">
-    <template #cell-diagnosis="{ item }">
-      <div v-if="item.diagnosis && item.diagnosis.content" class="violation-tags">
-        <span class="violation-tag" :title="`内容命中违规词：${item.diagnosis.content}`">内容违规</span>
-      </div>
-      <span v-else class="diagnosis-ok">非违规</span>
-    </template>
+  <CrudTable title="评论审核" entity-name="评论" api-endpoint="/admin/comments"
+    :columns="columns" :form-fields="[]" :search-fields="searchFields" :default-search-params="{ status: '0' }"
+    :custom-actions="customActions" :show-create-button="false" :show-edit-button="false"
+    @custom-action="handleCustomAction" @close-filter="emit('closeFilter')">
     <template #cell-preview="{ item }">
       <div>
         <span class="content-link" @click="openPreview(item, $event)" title="查看该评论在笔记中的位置">预览</span>
@@ -89,21 +84,24 @@ const columns = [
   { key: 'user_display_id', label: '黑小帅号', type: 'user-link', sortable: false },
   { key: 'nickname', label: '用户昵称', sortable: false },
   { key: 'content', label: '评论内容', type: 'content', sortable: false },
-  { key: 'diagnosis', label: '违规诊断', type: 'slot', sortable: false },
+  { key: 'status', label: '审核状态', type: 'status', statusMap: {
+    0: { text: '待审核', class: 'status-pending' },
+    1: { text: '已通过', class: 'status-approved' },
+    2: { text: '已拒绝', class: 'status-rejected' }
+  } },
   { key: 'preview', label: '预览', type: 'slot', sortable: false },
   { key: 'created_at', label: '评论时间', type: 'date', sortable: true }
 ]
 
 const searchFields = [
   {
-    key: 'diagnosis',
-    label: '违规诊断',
+    key: 'status',
+    label: '审核状态',
     type: 'select',
-    placeholder: '全部',
     options: [
-      { value: '', label: '全部' },
-      { value: '1', label: '违规' },
-      { value: '0', label: '非违规' }
+      { value: '0', label: '待审核' },
+      { value: '1', label: '已通过' },
+      { value: '2', label: '已拒绝' }
     ]
   },
   { key: 'post_id', label: '笔记ID', placeholder: '搜索笔记ID' },
@@ -120,9 +118,10 @@ const customActions = [
 const handleCustomAction = async ({ action, item }) => {
   try {
     if (action === 'approve' || action === 'reject') {
-      const response = await fetch(`${apiConfig.baseURL}/admin/comments-audit/${item.id}/${action}`, {
+      const response = await fetch(`${apiConfig.baseURL}/admin/comments/${item.id}/audit`, {
         method: 'PUT',
-        headers: getAuthHeaders()
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ status: action === 'approve' ? 1 : 2 })
       })
       const result = await response.json()
       if (result.code === 200) {
@@ -163,22 +162,12 @@ const handleConfirmDelete = async () => {
   }
 }
 
-// 按ID取单条评论（含用户信息）
-const fetchCommentRow = async (id) => {
-  const response = await fetch(`${apiConfig.baseURL}/admin/comments?id=${id}`, {
-    headers: getAuthHeaders()
-  })
-  const result = await response.json()
-  if (result.code !== 200) return null
-  return result.data?.data?.[0] || null
-}
-
-const toCommentData = (row, isReply = false, parentRow = null) => ({
+const toCommentData = (row) => ({
   id: row.id,
   user_id: row.user_display_id || row.user_id,
-  user_auto_id: row.user_auto_id || row.user_id,
+  user_auto_id: row.author_id || row.user_id,
   username: row.nickname || '匿名用户',
-  avatar: row.user_avatar || getDefaultAvatar(row.user_display_id || row.user_id),
+  avatar: row.avatar || getDefaultAvatar(row.user_display_id || row.user_id),
   verified: row.verified || 0,
   content: row.content,
   time: formatTime(row.created_at),
@@ -188,10 +177,9 @@ const toCommentData = (row, isReply = false, parentRow = null) => ({
   pinned: row.is_pinned == 1,
   status: row.status,
   parent_id: row.parent_id,
-  replyTo: isReply ? (parentRow?.nickname || '未知用户') : undefined,
   replies: [],
-  reply_count: isReply ? 0 : 1,
-  isReply
+  reply_count: 0,
+  isReply: false
 })
 
 // 打开预览：待审评论不在前台评论接口的可见范围内，需先注入评论数据再渲染
@@ -218,24 +206,7 @@ const openPreview = async (item, event) => {
 
     const post = postResult.data
 
-    // 使目标评论渲染在其父评论之下
-    let rootRow = null
-    let parentRow = null
-    if (item.parent_id) {
-      parentRow = await fetchCommentRow(item.parent_id)
-      rootRow = parentRow
-      let guard = 0
-      while (rootRow && rootRow.parent_id && guard < 5) {
-        const upperRow = await fetchCommentRow(rootRow.parent_id)
-        if (!upperRow) break
-        rootRow = upperRow
-        guard++
-      }
-    }
-
-    const injectedComments = rootRow
-      ? [{ ...toCommentData(rootRow), replies: [toCommentData(item, true, parentRow)] }]
-      : [toCommentData(item)]
+    const injectedComments = [toCommentData(item)]
 
     commentStore.updateComments(post.id, {
       comments: injectedComments,
@@ -249,7 +220,7 @@ const openPreview = async (item, event) => {
 
     previewItem.value = post
     previewCommentId.value = item.id
-    previewHighlightWords.value = item.diagnosis?.words || []
+    previewHighlightWords.value = []
     showPreview.value = true
   } catch (error) {
     console.error('获取评论预览失败:', error)
@@ -266,31 +237,6 @@ const closePreview = () => {
 </script>
 
 <style scoped>
-.violation-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.violation-tag {
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #ff4d4f;
-  background-color: rgba(255, 77, 79, 0.12);
-  border-radius: 999px;
-  cursor: default;
-}
-
-.diagnosis-ok {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #52c41a;
-  background-color: rgba(82, 196, 26, 0.12);
-  border-radius: 999px;
-  cursor: default;
-}
-
 /* 审核预览：只读模式（不改DetailCard源码，直接在此处禁用交互） */
 .audit-detailcard-readonly :deep(.footer-actions) {
   display: none;

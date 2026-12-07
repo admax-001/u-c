@@ -1,6 +1,6 @@
 <template>
   <CrudTable title="关注管理" entity-name="关注" api-endpoint="/admin/follows" :columns="columns" :form-fields="formFields"
-    :search-fields="searchFields" />
+    :search-fields="searchFields" :show-create-button="false" :show-edit-button="false" />
 </template>
 
 <script setup>

@@ -1,6 +1,7 @@
 <template>
   <div>
     <CrudTable title="用户管理" entity-name="用户" api-endpoint="/admin/users" :columns="columns" :form-fields="formFields"
+      :create-form-fields="createFormFields"
       :search-fields="searchFields" default-sort-field="id" default-sort-order="asc" :custom-actions="customActions"
       @custom-action="handleCustomAction" />
     
@@ -182,14 +183,22 @@ const userFormFields = [
   ] }
 ]
 
+const createFormFields = [
+  { key: 'user_id', label: '黑小帅号', type: 'text', required: true, placeholder: '3-15位字母、数字或下划线', maxlength: 15 },
+  { key: 'nickname', label: '昵称', type: 'text', required: true, placeholder: '请输入昵称', maxlength: 30 },
+  { key: 'password', label: '初始密码', type: 'password', required: true, placeholder: '8-64位，至少包含字母和数字', maxlength: 64 },
+  { key: 'avatar', label: '头像URL', type: 'text', placeholder: '请输入头像URL' },
+  { key: 'bio', label: '个人简介', type: 'textarea', placeholder: '请输入个人简介' }
+]
+
 // 编辑表单字段（使用通用表单字段）
-const editFormFields = userFormFields.filter(field => field.key !== 'is_active')
+const editFormFields = userFormFields.filter(field => !['is_active', 'user_id'].includes(field.key))
 
 const getAuthHeaders = () => {
   const headers = {
     'Content-Type': 'application/json'
   }
-  const adminToken = localStorage.getItem('admin_token')
+  const adminToken = localStorage.getItem('admin_token') || localStorage.getItem('token')
   if (adminToken) {
     headers.Authorization = `Bearer ${adminToken}`
   }
