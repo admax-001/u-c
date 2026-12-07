@@ -13,7 +13,7 @@ IMG_UPLOAD_FOLDER = "a"                              # 新上传资源统一保�
 [[d1_databases]]
 binding = "DB"
 database_name = "cc"
-database_id = "94e5aab1-bd1c-4989-bbbf-891a0be6aeaf"
+database_id = "4b7ff3e4-f65f-46df-a56c-eff128c6b6e7"
 
 [assets]
 directory = "./dist"
